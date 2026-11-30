@@ -6,7 +6,10 @@
   <title>Expenses - ConstructFlow</title>
   <link rel="stylesheet" href="../core/app.css">
   <script src="../core/store.js" defer></script>
+  <script src="../core/routes.js" defer></script>
+  <script src="../core/error.js" defer></script>
   <script src="../core/context.js" defer></script>
+  <script src="../core/api.js" defer></script>
   <script src="../core/ui.js" defer></script>
   <script src="../dashboard/dashboard.js" defer></script>
   <script src="../projects/projects.js" defer></script>
@@ -26,7 +29,7 @@
   <header id="header" class="site-header"></header>
   <main class="app-main">
     <div id="message" role="status" aria-live="polite" tabindex="-1"></div>
-    <div id="content"><p>Loading project records…</p></div>
+    <div id="content" aria-busy="true"><p class="loading">Loading project records…</p></div>
     <noscript>Enable JavaScript to manage project records.</noscript>
   </main>
   <footer>ConstructFlow · Real-estate development, from land to handover</footer>

@@ -45,13 +45,13 @@
   CF.tabs.procurement = procurementTab;
 
   Object.assign(CF.forms, {
-    'material-request': (data, pid) => {store.requestMaterials(pid, data);},
-    'purchase-order': (data, pid) => {store.createOrder(pid, data);}
+    'material-request': async (data, pid) => {await store.requestMaterials(pid, data);},
+    'purchase-order': async (data, pid) => {await store.createOrder(pid, data);}
   });
 
   Object.assign(CF.actions, {
-    'cancel-request': (pid, id) => {store.cancelRequest(pid, id);},
-    'receive-order': (pid, id) => {store.receiveOrder(pid, id);},
-    'confirm-cancel-order': (pid, id) => {store.cancelOrder(pid, id);}
+    'cancel-request': async (pid, id) => {await store.cancelRequest(pid, id);},
+    'receive-order': async (pid, id) => {await store.receiveOrder(pid, id);},
+    'confirm-cancel-order': async (pid, id) => {await store.cancelOrder(pid, id);}
   });
 })();

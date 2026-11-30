@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const {C, params, projectId, store, STOP, navigate, url, can, escape, money, day, today, isOpen, projectUrl, link, button, input, select, form, table, card, callout, heading, projectOf, unavailable, download} = CF.ui;
+  const {C, params, projectId, store, STOP, navigate, url, can, escape, money, day, today, isOpen, projectUrl, link, button, input, select, form, table, card, callout, heading, projectOf, problem, unavailable, notFound, download} = CF.ui;
 
   function expensePage(records, voidedOnly = false) {
     const category = params.get('category') || '';
@@ -34,10 +34,11 @@
   function costForm(records) {
     if (!can('costs')) return unavailable('Only Accounts or the Managing Director can record expenses.');
     const existing = records.costs.find(cost => cost.id === params.get('cost'));
-    if (params.get('cost') && !existing) return unavailable('The requested expense could not be found.');
+    if (params.get('cost') && !existing) return notFound('Expense', 'expenses', 'All expenses');
     const project = projectOf(records, existing?.projectId || projectId);
+    if (!project && projectId) return notFound('Project', 'expenses', 'All expenses');
     if (!project) return costProjectPicker(records);
-    if (!isOpen(project) || existing?.voidedAt) return unavailable('Expenses can only be recorded for open projects.');
+    if (!isOpen(project) || existing?.voidedAt) return problem(existing?.voidedAt ? 'Expense is voided' : 'Project is closed', 'This expense cannot be recorded or changed.', ['Open the expense list to read the records.'], link('Expenses', url('expenses', {project: project.id}), true));
     const order = project.orders.find(item => item.id === params.get('order'));
     const fields = `<p><strong>Project:</strong> <a href="${projectUrl(project.id, 'costs')}">${escape(project.name)}</a></p>` +
       `<div class="form-row">${input('date', 'Date', existing?.date || today(), 'date', 'required')}${select('category', 'Category', [...new Set([...records.settings.categories, ...(existing ? [existing.category] : [])])], existing?.category || '')}</div>` +
@@ -77,14 +78,14 @@
   CF.pages['expense-form'] = records => costForm(records);
   CF.afterRender['expense-form'] = updateExpenseTotal;
 
-  CF.forms.cost = (data, pid, id) => {
-    store.saveCost({...data, projectId: pid}, id);
+  CF.forms.cost = async (data, pid, id) => {
+    await store.saveCost({...data, projectId: pid}, id);
     navigate(url('expenses', {project: pid}));
     return STOP;
   };
 
   Object.assign(CF.actions, {
-    'confirm-void': (pid, id) => {store.voidCost(id);},
+    'confirm-void': async (pid, id) => {await store.voidCost(id);},
     'export-costs': () => {
       exportCosts();
       return STOP;

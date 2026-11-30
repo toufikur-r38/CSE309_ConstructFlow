@@ -290,6 +290,34 @@
     return records;
   }
 
+  // findIn(): the row with this id, or a "not found" error naming what was missing.
+  function findIn(rows, recordId, label) {
+    const record = rows.find(item => item.id === recordId);
+    if (!record) throw new Error(label + ' not found.');
+    return record;
+  }
+
+  // readMethods(): the store's read-only half. current() returns the records to read from.
+  function readMethods(current, role) {
+    return {
+      role,
+      can: permission => permissions[permission].includes(role),
+      snapshot: () => clone(current()),
+      project: projectId => clone(current().projects.find(item => item.id === projectId) || null),
+      summary: project => summary(current(), project),
+      finance: (project, today) => finance(current(), project, today),
+      gateChecks: project => gateChecks(current(), project),
+      statement: (saleId, today) => statement(current(), findIn(current().sales, saleId, 'Sale'), today),
+      packageProgress, landShare, unitPrice, packageCompletedOn
+    };
+  }
+
+  /* createReader(): a read-only store over records the server has already checked and filtered.
+     The browser uses it. It does not validate, because the Administrator gets project names only. */
+  function createReader(records, role) {
+    return readMethods(() => records, roles.includes(role) ? role : 'viewer');
+  }
+
   /* actor is the signed-in user {id, name, role}, or just a role name in tests and the sample builder.
      An unknown role becomes the read-only Viewer, so a mistake never grants more rights. */
   function createStore(storage, actor = 'viewer') {
@@ -306,7 +334,9 @@
       throw new Error('Unable to load project records. ' + error.message);
     }
 
-    const can = permission => permissions[permission].includes(role);
+    const reads = readMethods(() => records, role);
+    const can = reads.can;
+    const find = findIn;
 
     function write(action, projectId, description, update, permission) {
       // status 403 lets the server answer "no access" instead of a form error.
@@ -329,12 +359,6 @@
       if (!allowed.includes(project.status)) throw new Error(`This action is not available at the ${project.status} stage.`);
     }
 
-    function find(rows, recordId, label) {
-      const record = rows.find(item => item.id === recordId);
-      if (!record) throw new Error(label + ' not found.');
-      return record;
-    }
-
     function saleOf(next, project, saleId) {
       const sale = find(next.sales, saleId, 'Sale');
       if (sale.projectId !== project.id) throw new Error('Sale not found.');
@@ -342,14 +366,7 @@
     }
 
     return {
-      role, can,
-      snapshot: () => clone(records),
-      project: projectId => clone(records.projects.find(item => item.id === projectId) || null),
-      summary: project => summary(records, project),
-      finance: (project, today) => finance(records, project, today),
-      gateChecks: project => gateChecks(records, project),
-      statement: (saleId, today) => statement(records, find(records.sales, saleId, 'Sale'), today),
-      packageProgress, landShare, unitPrice, packageCompletedOn,
+      ...reads,
 
       addProject(input) {
         return write('Project created', '', text(input.name, 'Project name'), next => {
@@ -483,7 +500,9 @@
       bookUnit(projectId, input) {
         return write('Flat booked', projectId, 'Booking recorded', (next, project) => {
           stage(project, SALE_STAGES);
-          if (!permitApproved(project, 'Building plan approval')) throw new Error('Flats cannot be sold before the building plan is approved.');
+          // Sales stay blocked until every required permit is approved.
+          const missing = requiredPermits.filter(type => !permitApproved(project, type));
+          if (missing.length) throw new Error('Flats cannot be sold until every permit is approved. Still pending: ' + missing.join(', ') + '.');
           if (!project.pricing.ratePerSft) throw new Error('Set the flat price list first.');
           const unit = find(project.units, input.unitId, 'Flat');
           if (unit.owner !== 'Developer') throw new Error('Landowner flats cannot be sold by the developer.');
@@ -1054,7 +1073,7 @@
   }
 
   const api = {
-    createStore, sampleRecords, STORAGE_KEY, total, round, roles, roleNames, scopedRoles, permissions, statuses, authorities,
+    createStore, createReader, sampleRecords, STORAGE_KEY, total, round, roles, roleNames, scopedRoles, permissions, statuses, authorities,
     requiredPermits, paymentMethods, addDays, dhakaDay, SHARE_TOLERANCE, MILESTONE_GRACE_DAYS
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

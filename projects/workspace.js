@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const {C, params, page, user, projectId, store, assetUrl, url, can, tabs, tabLabels, stageLabels, SALE_STAGES, SITE_STAGES, extraPermits, escape, money, short, day, today, sft, badge, disabled, isOpen, projectUrl, saleUrl, link, button, input, textarea, select, form, table, card, stack, columns, definitionList, callout, heading, metric, customerOf, unitOf, projectOf, saleForUnit, soldCount, stepper, unavailable, milestoneTable, changeTable, readiness} = CF.ui;
+  const {C, params, page, user, projectId, store, assetUrl, url, can, tabs, tabLabels, stageLabels, SALE_STAGES, SITE_STAGES, extraPermits, escape, money, short, day, today, sft, badge, disabled, isOpen, projectUrl, saleUrl, link, button, input, textarea, select, form, table, card, stack, columns, definitionList, callout, heading, metric, customerOf, unitOf, projectOf, saleForUnit, soldCount, stepper, notFound, milestoneTable, changeTable, readiness} = CF.ui;
 
   function workspace(project, records) {
     if (!project) return CF.pages.projects(records, 'Select a project');
@@ -84,7 +84,7 @@
     const fields = select('type', 'Permit / clearance', [...C.requiredPermits, ...extraPermits]) + `<div class="form-row">${input('refNo', 'Application / reference no.', '', 'text', 'required')}${input('submittedAt', 'Submitted on', today(), 'date', 'required')}</div>` + input('fee', 'Fee paid (BDT)', '', 'number', 'min="0" step="1"');
     return stack(
       columns(
-        card('Required before construction', `<ul class="checklist">${required}</ul><p class="status-line">Flats can be sold only after the ${escape(project.authority)} building plan approval. All four are needed before construction starts.</p>`),
+        card('Required before construction', `<ul class="checklist">${required}</ul><p class="status-line">Flats can be sold, and construction can start, only after all four are approved.</p>`),
         card('Submit application', project.status === 'Approval' ? form('permit', fields, 'Record submission', editable, project.id) : `<p class="status-line">${project.status === 'Land' ? 'Applications open after the JV agreement.' : 'The approvals stage is complete.'}</p>`)
       ),
       card('Permit register', table(['Permit', 'Submitted', 'Fee', 'Status', 'Decision'], rows, 'No applications submitted.'))
@@ -246,36 +246,36 @@
 
   CF.pages.project = records => {
     const project = projectOf(records, projectId);
-    return projectId && !project ? unavailable('The requested project was not found.') : workspace(project, records);
+    return projectId && !project ? notFound('Project', 'projects', 'All projects') : workspace(project, records);
   };
 
   Object.assign(CF.forms, {
-    landowner: (data, pid) => {store.addLandowner(pid, data);},
-    jv: (data, pid) => {store.recordJv(pid, data);},
-    permit: (data, pid) => {store.addPermit(pid, data);},
-    'permit-decision': (data, pid, id) => {store.decidePermit(pid, id, data);},
-    building: (data, pid) => {
-      store.defineBuilding(pid, {...data, types: [0, 1, 2].map(index => ({code: data['code' + index], sizeSft: data['size' + index], beds: data['beds' + index]}))});
+    landowner: async (data, pid) => {await store.addLandowner(pid, data);},
+    jv: async (data, pid) => {await store.recordJv(pid, data);},
+    permit: async (data, pid) => {await store.addPermit(pid, data);},
+    'permit-decision': async (data, pid, id) => {await store.decidePermit(pid, id, data);},
+    building: async (data, pid) => {
+      await store.defineBuilding(pid, {...data, types: [0, 1, 2].map(index => ({code: data['code' + index], sizeSft: data['size' + index], beds: data['beds' + index]}))});
     },
-    allocate: (data, pid) => {store.allocateLandowner(pid, Object.keys(data).filter(key => key.startsWith('unit_')).map(key => key.slice(5)));},
-    pricing: (data, pid) => {store.setPricing(pid, data);},
-    package: (data, pid) => {store.addPackage(pid, data);},
-    drawing: (data, pid) => {store.addDrawing(pid, data);},
-    'site-log': (data, pid) => {store.addLog(pid, data);},
-    'rfi-response': (data, pid, id) => {store.respondRfi(pid, id, data.response);},
-    change: (data, pid) => {store.addChange(pid, data);},
-    punch: (data, pid) => {store.addPunch(pid, data);},
-    occupancy: (data, pid) => {store.recordOccupancy(pid, data);},
-    'handover-unit': (data, pid) => {store.handoverUnit(pid, data.unitId, data);},
-    association: (data, pid) => {store.formAssociation(pid, data);}
+    allocate: async (data, pid) => {await store.allocateLandowner(pid, Object.keys(data).filter(key => key.startsWith('unit_')).map(key => key.slice(5)));},
+    pricing: async (data, pid) => {await store.setPricing(pid, data);},
+    package: async (data, pid) => {await store.addPackage(pid, data);},
+    drawing: async (data, pid) => {await store.addDrawing(pid, data);},
+    'site-log': async (data, pid) => {await store.addLog(pid, data);},
+    'rfi-response': async (data, pid, id) => {await store.respondRfi(pid, id, data.response);},
+    change: async (data, pid) => {await store.addChange(pid, data);},
+    punch: async (data, pid) => {await store.addPunch(pid, data);},
+    occupancy: async (data, pid) => {await store.recordOccupancy(pid, data);},
+    'handover-unit': async (data, pid) => {await store.handoverUnit(pid, data.unitId, data);},
+    association: async (data, pid) => {await store.formAssociation(pid, data);}
   });
 
   Object.assign(CF.actions, {
-    'confirm-advance': pid => {store.advance(pid);},
-    'approve-drawing': (pid, id) => {store.approveDrawing(pid, id);},
-    rfi: (pid, id) => {store.raiseRfi(pid, id);},
-    'approve-change': (pid, id) => {store.decideChange(pid, id, 'Approved');},
-    'reject-change': (pid, id) => {store.decideChange(pid, id, 'Rejected');},
-    'resolve-punch': (pid, id) => {store.resolvePunch(pid, id);}
+    'confirm-advance': async pid => {await store.advance(pid);},
+    'approve-drawing': async (pid, id) => {await store.approveDrawing(pid, id);},
+    rfi: async (pid, id) => {await store.raiseRfi(pid, id);},
+    'approve-change': async (pid, id) => {await store.decideChange(pid, id, 'Approved');},
+    'reject-change': async (pid, id) => {await store.decideChange(pid, id, 'Rejected');},
+    'resolve-punch': async (pid, id) => {await store.resolvePunch(pid, id);}
   });
 })();

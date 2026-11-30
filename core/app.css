@@ -173,6 +173,14 @@ textarea { min-height: 85px; resize: vertical; }
 .check-row input { width: 18px; height: 18px; flex-shrink: 0; margin: 2px 0 0; }
 .message:empty { display: none; }
 .message { padding: 14px 18px; background: #e7f6ee; border: 1px solid #b4decc; border-radius: 7px; margin-bottom: 22px; font-size: 13px; }
+.message .button { margin-left: 12px; }
+.form-error { margin: 12px 0 0; }
+.form-error:empty { display: none; }
+/* Loading and saving, while the page waits for the server. */
+.loading { display: flex; align-items: center; gap: 12px; color: var(--muted); }
+.loading::before { content: ''; width: 18px; height: 18px; border: 3px solid var(--line); border-top-color: currentColor; border-radius: 50%; animation: spin .9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .loading::before { animation: none; } }
 .message.error { color: #962435; background: #fff0f1; border-color: #efbec5; }
 dialog { padding: 26px; width: calc(100% - 32px); max-width: 520px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); background: var(--surface); }
 dialog::backdrop { background: #14204480; }

@@ -23,7 +23,7 @@ assert.ok(admin.landShare(lake).withinTolerance);
 assert.equal(admin.finance(lake).overdueSales, 2);
 assert.ok(samples.sales.some(sale => sale.projectId === lake.id && sale.status === 'Cancelled' && sale.refund.deductionPct === 10));
 assert.ok(samples.receipts.every((receipt, index) => receipt.no === 'MR-' + String(index + 1).padStart(4, '0')));
-assert.throws(() => admin.bookUnit('sample-greenhaven', {}), /building plan is approved/);
+assert.throws(() => admin.bookUnit('sample-greenhaven', {}), /every permit is approved/);
 assert.throws(() => admin.handoverUnit('sample-seabreeze', unit('sample-seabreeze', '6A').id, {date: day(0), receivedBy: 'Buyer', letterNo: 'X'}), /still owes/);
 assert.throws(() => admin.handoverUnit('sample-seabreeze', unit('sample-seabreeze', '5B').id, {date: day(0), receivedBy: 'Buyer', letterNo: 'X'}), /open defects/);
 assert.throws(() => admin.addPunch('sample-shapla', {description: 'Late'}), /closed/);
@@ -65,7 +65,7 @@ const structure = admin.addPackage(pid, {name: 'Structure', quantity: 4, unit: '
 const finishing = admin.addPackage(pid, {name: 'Finishing', quantity: 100, unit: '%', start: day(-20), end: day(300)}).id;
 assert.throws(() => admin.addPackage(pid, {name: 'Too late', quantity: 1, unit: 'lot', start: day(0), end: day(900)}), /within the project dates/);
 
-// Sales open after building plan approval; landowner flats cannot be sold.
+// Sales open after every permit is approved; landowner flats cannot be sold.
 const buyer = admin.addCustomer({name: 'Rahim Uddin', phone: '01811000000', nid: '1987000000', address: 'Dhaka'});
 assert.throws(() => admin.addCustomer({name: 'Copy', phone: '01811000000', nid: '1987000001', address: 'Dhaka'}), /already exists/);
 const other = admin.addCustomer({name: 'Karima Begum', phone: '01911000000', nid: '1987000002', address: 'Dhaka'});

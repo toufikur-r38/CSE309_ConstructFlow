@@ -232,11 +232,11 @@ test('a write runs the store rules, saves, and records who did it', async () => 
 test('business-rule errors come back as 400 with the rule\'s message, and nothing is saved', async () => {
   reset();
   const saved = JSON.stringify(data);
-  // Green Haven's building plan is not approved yet, so its flats cannot be sold.
+  // Green Haven still has permits pending, so its flats cannot be sold.
   const unit = SAMPLE.projects.find(project => project.id === 'sample-greenhaven').units[0];
   const response = await as('sales').call('bookUnit', 'sample-greenhaven', {unitId: unit.id, customerId: SAMPLE.customers[0].id, date: '2026-11-01', bookingMoney: 100000, planType: 'monthly', installments: 12, firstDue: '2026-12-01'});
   assert.equal(response.status, 400);
-  assert.match(response.body.error, /building plan is approved/);
+  assert.match(response.body.error, /every permit is approved/);
   assert.equal(JSON.stringify(data), saved);
 
   // Closed projects are read-only.

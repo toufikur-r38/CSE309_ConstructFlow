@@ -2,13 +2,13 @@
 (function () {
   'use strict';
 
-  const {C, params, projectId, store, STOP, navigate, url, can, SALE_STAGES, escape, money, day, today, sft, badge, projectUrl, saleUrl, link, button, input, textarea, select, form, table, card, stack, columns, definitionList, callout, heading, customerOf, unitOf, saleTitle, unavailable, saleRows, scheduleTable, receiptTable} = CF.ui;
+  const {C, params, projectId, store, STOP, navigate, url, can, SALE_STAGES, escape, money, day, today, sft, badge, projectUrl, saleUrl, link, button, input, textarea, select, form, table, card, stack, columns, definitionList, callout, heading, customerOf, unitOf, saleTitle, notFound, saleRows, scheduleTable, receiptTable} = CF.ui;
 
   function bookingForm(project, records) {
     if (!can('sales')) return '';
-    const ready = project.permits.some(item => item.type === 'Building plan approval' && item.status === 'Approved');
-    if (!SALE_STAGES.includes(project.status)) return callout('Sales not open', project.status === 'Land' ? 'Sales open after the JV agreement and building plan approval.' : 'This project is closed.');
-    if (!ready) return callout('Sales blocked', `Flats can be sold only after the ${project.authority} building plan approval is recorded under Permits.`);
+    const missing = C.requiredPermits.filter(type => !project.permits.some(item => item.type === type && item.status === 'Approved'));
+    if (!SALE_STAGES.includes(project.status)) return callout('Sales not open', project.status === 'Land' ? 'Sales open after the JV agreement and all permits are approved.' : 'This project is closed.');
+    if (missing.length) return callout('Sales blocked', `Flats can be sold only after every permit is approved under Permits. Still pending: ${escape(missing.join(', '))}.`);
     if (!project.pricing.ratePerSft) return callout('Price list missing', 'Set the rate per sft under Flats before booking.');
     const available = project.units.filter(unit => unit.owner === 'Developer' && unit.status === 'Available');
     if (!available.length) return '<p class="empty">All developer flats are sold or booked.</p>';
@@ -32,7 +32,7 @@
 
   function salesPage(records) {
     const sale = records.sales.find(item => item.id === params.get('sale'));
-    if (params.get('sale')) return sale ? saleDetail(records, sale) : unavailable('The requested sale could not be found.');
+    if (params.get('sale')) return sale ? saleDetail(records, sale) : notFound('Sale', 'sales', 'All sales');
     const status = params.get('status') || '';
     const sales = records.sales.filter(item => (!projectId || item.projectId === projectId) && (!status || item.status === status)).sort((a, b) => b.date.localeCompare(a.date));
     const open = records.projects.filter(project => SALE_STAGES.includes(project.status));
@@ -71,15 +71,16 @@
   CF.tabs.sales = salesTab;
 
   Object.assign(CF.forms, {
-    booking: (data, pid) => {
-      navigate(saleUrl(store.bookUnit(pid, data).id));
+    booking: async (data, pid) => {
+      const sale = await store.bookUnit(pid, data);
+      navigate(saleUrl(sale.id));
       return STOP;
     },
-    receipt: (data, pid, id) => {
-      const receipt = store.addReceipt({...data, saleId: id});
+    receipt: async (data, pid, id) => {
+      const receipt = await store.addReceipt({...data, saleId: id});
       return `Money receipt ${receipt.no} issued for ${money(receipt.amount)}.`;
     },
-    agreement: (data, pid, id) => {store.signAgreement(pid, id, data);},
-    'cancel-sale': (data, pid, id) => {store.cancelSale(pid, id, data);}
+    agreement: async (data, pid, id) => {await store.signAgreement(pid, id, data);},
+    'cancel-sale': async (data, pid, id) => {await store.cancelSale(pid, id, data);}
   });
 })();

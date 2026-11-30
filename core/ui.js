@@ -3,6 +3,8 @@
   'use strict';
 
   const {C, params, page, user, root, projectId, store, routes} = CF.ctx;
+  const api = CF.api.request;
+  const {MESSAGES} = ConstructFlowErrors;
   const STOP = Symbol('stop');
   const navigate = href => {location.href = href;};
   const assetUrl = value => /^https?:\/\//i.test(value) ? value : root + value;
@@ -13,48 +15,21 @@
     return root + routes[route] + (values ? '?' + values : '') + (tab ? '#' + tab : '');
   }
 
+  // notify(): the message bar at the top of the page. An empty text hides it.
   function notify(text, error = false) {
     const message = document.getElementById('message');
     message.textContent = text;
     message.className = error ? 'message error' : 'message';
-    message.focus();
+    if (text) message.focus();
   }
 
   // can(): does the signed-in user's role hold this permission? Only hides buttons; the server enforces it.
-  /* api(): calls the server with the session cookie and returns the JSON answer.
-     Rule errors (400, 403 …) are thrown with the server's message so the page can show it.
-     A 401 means the session ended: the error page explains it and offers Sign in. */
-  async function api(method, path, body) {
-    const options = {method, credentials: 'same-origin', headers: {accept: 'application/json'}};
-    if (method !== 'GET') {
-      options.headers['content-type'] = 'application/json';
-      options.body = JSON.stringify(body ?? {});
-    }
-    let response;
-    try {
-      response = await fetch(path, options);
-    } catch (_) {
-      throw new Error("Can't reach ConstructFlow. Check your internet connection and try again.");
-    }
-    const data = await response.json().catch(() => ({}));
-    if (response.status === 401 && path !== '/api/auth/me') {
-      navigate('/error.html?code=401&from=' + encodeURIComponent(location.pathname + location.search + location.hash));
-      return new Promise(() => {}); // Never settles: the page is being left.
-    }
-    if (!response.ok) {
-      const error = new Error(data.error || 'Something went wrong on our side. Try again in a minute.');
-      error.status = response.status;
-      throw error;
-    }
-    return data;
-  }
-
   const can = permission => C.permissions[permission].includes(user.role);
 
   const actionPermission = {
     advance: 'project', 'approve-drawing': 'decide', rfi: 'site', 'approve-change': 'decide', 'reject-change': 'decide',
     'cancel-request': 'procurement', 'receive-order': 'procurement', 'cancel-order': 'decide', 'resolve-punch': 'site',
-    'void-cost': 'decide', backup: 'settings'
+    'void-cost': 'decide'
   };
 
   const formPermission = {
@@ -256,7 +231,7 @@
   function activityRows(events, records) {
     return events.map(event => {
       const project = projectOf(records, event.projectId);
-      return [day(event.at), escape(event.action), project ? `<a href="${projectUrl(project.id)}">${escape(project.name)}</a>` : 'Organisation', escape(event.description), escape((event.by ? event.by + ' · ' : '') + (C.roleNames[event.role] || event.role))];
+      return [day(event.at), escape(event.action), project && user.role === 'administrator' ? escape(project.name) : project ? `<a href="${projectUrl(project.id)}">${escape(project.name)}</a>` : 'Organisation', escape(event.description), escape((event.by ? event.by + ' · ' : '') + (C.roleNames[event.role] || event.role))];
     });
   }
 
@@ -277,8 +252,22 @@
       .map(({sale, row}) => [day(row.due), `<a href="${saleUrl(sale.id)}">${escape(customerOf(records, sale.customerId)?.name)}</a>`, escape(saleTitle(records, sale)), escape(row.label), money(row.outstanding)]);
   }
 
+  // problem(): a page that cannot be shown: what happened, what to do next, and where to go.
+  function problem(title, reason, steps, actions) {
+    return heading(title, reason, actions) + card('What to do', `<ol>${steps.map(step => `<li>${escape(step)}</li>`).join('')}</ol>`);
+  }
+
+  // unavailable(): the role does not allow this page. Same steps as the 403 error page.
   function unavailable(reason) {
-    return heading('Record unavailable', reason, user.role === 'administrator' ? link('Dashboard', url('dashboard')) : link('View projects', url('projects')));
+    return problem(MESSAGES[403].title, reason, MESSAGES[403].steps, user.role === 'administrator' ? link('Dashboard', url('dashboard')) : link('View projects', url('projects')));
+  }
+
+  /* notFound(): the link names a record that is not in this user's records. It may not exist, or it may
+     belong to a project they are not assigned to; the server never says which. */
+  function notFound(what, listRoute, listLabel) {
+    const scoped = C.scopedRoles.includes(user.role);
+    return problem(what + ' not found', 'The link is wrong or out of date' + (scoped ? ', or the record belongs to a project you are not assigned to.' : '.'),
+      ['Go to the list and open the record from there.', ...(scoped ? [MESSAGES[403].steps[0]] : [])], link(listLabel, url(listRoute), true));
   }
 
   function saleRows(records, sales) {
@@ -351,5 +340,5 @@
     setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
   }
 
-  Object.assign(CF.ui, {C, params, page, user, root, api, projectId, store, routes, STOP, navigate, assetUrl, url, notify, can, actionPermission, formPermission, tabs, tabLabels, stageLabels, SALE_STAGES, SITE_STAGES, extraPermits, escape, money, short, day, today, sft, badgeTone, badge, disabled, isOpen, projectUrl, saleUrl, link, button, input, textarea, select, form, table, card, stack, columns, definitionList, callout, heading, metric, icon, dashboardStat, actionTile, customerOf, unitOf, projectOf, activeSales, saleForUnit, soldCount, saleTitle, nextStep, stepper, milestoneState, projectRows, activityRows, overdueRows, dueSoonRows, unavailable, saleRows, milestoneTable, changeTable, readiness, scheduleTable, receiptTable, projectFilter, download});
+  Object.assign(CF.ui, {C, params, page, user, root, api, projectId, store, routes, STOP, navigate, assetUrl, url, notify, can, actionPermission, formPermission, tabs, tabLabels, stageLabels, SALE_STAGES, SITE_STAGES, extraPermits, escape, money, short, day, today, sft, badgeTone, badge, disabled, isOpen, projectUrl, saleUrl, link, button, input, textarea, select, form, table, card, stack, columns, definitionList, callout, heading, metric, icon, dashboardStat, actionTile, customerOf, unitOf, projectOf, activeSales, saleForUnit, soldCount, saleTitle, nextStep, stepper, milestoneState, projectRows, activityRows, overdueRows, dueSoonRows, problem, unavailable, notFound, saleRows, milestoneTable, changeTable, readiness, scheduleTable, receiptTable, projectFilter, download});
 })();

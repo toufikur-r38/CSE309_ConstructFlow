@@ -2,10 +2,11 @@
 (function () {
   'use strict';
 
-  const {params, page, store, STOP, navigate, url, can, stageLabels, escape, money, short, day, sft, link, button, input, textarea, form, table, card, stack, columns, callout, heading, dashboardStat, customerOf, unitOf, activeSales, saleTitle, saleRows, scheduleTable, receiptTable} = CF.ui;
+  const {params, page, store, STOP, navigate, url, can, stageLabels, escape, money, short, day, sft, link, button, input, textarea, form, table, card, stack, columns, callout, heading, dashboardStat, customerOf, unitOf, activeSales, saleTitle, notFound, saleRows, scheduleTable, receiptTable} = CF.ui;
 
   function customersPage(records) {
     const customer = customerOf(records, params.get('customer'));
+    if (params.get('customer') && !customer) return notFound('Customer', 'customers', 'All customers');
     const fields = existing => `<div class="form-row">${input('name', 'Full name', existing?.name, 'text', 'required')}${input('phone', 'Mobile', existing?.phone, 'tel', 'required placeholder="01XXXXXXXXX"')}</div>
       <div class="form-row">${input('nid', 'NID number', existing?.nid, 'text', 'required inputmode="numeric"')}${input('email', 'Email (optional)', existing?.email, 'email')}</div>` + textarea('address', 'Present address', existing?.address);
     if (customer) {
@@ -25,8 +26,19 @@
     );
   }
 
+  // possessionLetter(): the printable letter handing the flat over to the buyer.
+  function possessionLetter(customer, project, unit, sale) {
+    const handover = unit.handover;
+    return card('Possession letter', `<p><strong>Letter no. ${escape(handover.letterNo)}</strong> · ${day(handover.date)}</p>
+      <p>To ${escape(customer.name)}, ${escape(customer.address || '')}</p>
+      <p>This is to certify that Flat ${escape(unit.label)} (${sft(unit.sizeSft)}) of ${escape(project.name)}, ${escape(project.location)}, sold under sale ${escape(sale.no)}, has been handed over to the buyer on ${day(handover.date)}. The sale agreement is signed, the full price is paid, and all reported defects are resolved.</p>
+      <p>Received by: ${escape(handover.receivedBy)}</p>
+      <p>For the developer: ______________________ &nbsp;&nbsp; Buyer: ______________________</p>`);
+  }
+
   function buyerPage(records) {
     const customer = customerOf(records, params.get('customer'));
+    if (params.get('customer') && !customer) return notFound('Customer', 'customers', 'All customers');
     if (!customer) {
       return heading('Buyer view', 'Preview what a buyer sees about their flat, payments, and construction progress.') +
         card('Choose a buyer', table(['Buyer', 'Flats', ''], records.customers.filter(item => activeSales(records).some(sale => sale.customerId === item.id)).map(item => [escape(item.name), escape(activeSales(records).filter(sale => sale.customerId === item.id).map(sale => saleTitle(records, sale)).join(', ')), link('Open buyer view', url('buyer', {customer: item.id}))])));
@@ -45,6 +57,7 @@
         <div class="dashboard-metrics">${dashboardStat('Construction', progress + '%', 'helmet', 'primary', 'Stage: ' + stageLabels[project.status])}${dashboardStat('Paid', short(statement.paid), 'cash', 'success', 'of ' + short(statement.price))}${dashboardStat('Balance', short(statement.balance), 'invoice', 'info')}${dashboardStat('Next payment', next ? short(next.outstanding) : 'None', 'calendar', statement.overdue ? 'danger' : 'warning', next ? (next.due ? (next.status === 'Overdue' ? 'Overdue since ' : 'Due ') + day(next.due) : 'On milestone completion') : 'Fully paid')}</div>
         ${columns(card('Payment schedule', scheduleTable(statement)), stack(card('Construction progress', milestones), card('Handover', unit.handover ? callout('Handed over', `${day(unit.handover.date)} · Possession letter ${unit.handover.letterNo}`) : `<p>Planned handover: <strong>${day(project.end)}</strong></p>`)))}
         <div class="section-gap">${card('Your money receipts', receiptTable(statement, false))}</div>
+        ${unit.handover ? `<div class="section-gap">${possessionLetter(customer, project, unit, sale)}</div>` : ''}
       </section>`;
     }).join('');
     return heading('Welcome, ' + customer.name, 'Your flat, payments, and construction progress. This page is read-only.', '<button type="button" class="button secondary" data-action="print">Print</button>') +
@@ -54,8 +67,8 @@
   CF.pages.customers = records => customersPage(records);
   CF.pages.buyer = records => buyerPage(records);
 
-  CF.forms.customer = (data, pid, id) => {
-    const customer = store.addCustomer(data, id);
+  CF.forms.customer = async (data, pid, id) => {
+    const customer = await store.addCustomer(data, id);
     if (page === 'customers' && !id) {
       navigate(url('customers', {customer: customer.id}));
       return STOP;

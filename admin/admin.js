@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const {C, params, user, store, STOP, url, can, api, escape, today, link, button, input, select, form, table, card, stack, columns, heading, badge, callout, activityRows, unavailable, projectFilter, download} = CF.ui;
+  const {C, params, user, store, url, can, api, escape, link, input, select, form, table, card, stack, columns, heading, badge, callout, activityRows, unavailable, projectFilter} = CF.ui;
 
   // Accounts come from the server (GET /api/users), not from the local records. null means not loaded yet.
   let team = null;
@@ -75,10 +75,7 @@
       const fields = `<input type="hidden" name="kind" value="${kind}">` + input('value', 'New ' + singular, '', 'text', 'required');
       return card(title, list + form('option', fields, 'Add ' + singular, true, ''));
     }
-    return heading('Settings', 'Expense categories and material units.') + stack(
-      columns(options('categories', 'Expense categories', 'category'), options('units', 'Material units', 'unit')),
-      card('Data backup', '<p>Records are saved in this browser on this device. Export a backup before clearing browser data.</p>' + button('Export backup', 'backup', '', true))
-    );
+    return heading('Settings', 'Expense categories and material units.') + columns(options('categories', 'Expense categories', 'category'), options('units', 'Material units', 'unit'));
   }
 
   function auditPage(records) {
@@ -149,11 +146,6 @@
       await loadTeam();
       return 'Projects saved.';
     },
-    option: data => {store.addOption(data.kind, data.value);}
+    option: async data => {await store.addOption(data.kind, data.value);}
   });
-
-  CF.actions.backup = () => {
-    download('constructflow-backup-' + today() + '.json', JSON.stringify(store.snapshot(), null, 2), 'application/json');
-    return STOP;
-  };
 })();

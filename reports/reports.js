@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const {params, root, projectId, store, url, escape, money, day, today, sft, badge, saleUrl, link, button, input, select, form, table, card, stack, definitionList, heading, customerOf, projectOf, saleForUnit, saleTitle, unavailable, scheduleTable, receiptTable} = CF.ui;
+  const {params, root, projectId, store, url, escape, money, day, today, sft, badge, saleUrl, link, button, input, select, form, table, card, stack, definitionList, heading, customerOf, projectOf, saleForUnit, saleTitle, notFound, scheduleTable, receiptTable} = CF.ui;
 
   function reportsPage(records) {
     const type = params.get('type') || '';
@@ -10,7 +10,7 @@
     const letterhead = title => `<div class="letterhead"><img src="${root}assets/constructflow-logo.png" alt="ConstructFlow" width="136" height="36"><div><strong>ConstructFlow Properties Ltd.</strong><span>${escape(title)} · Printed ${day(today())}</span></div></div>`;
     if (type === 'statement') {
       const sale = records.sales.find(item => item.id === params.get('sale'));
-      if (!sale) return unavailable('Choose a sale to print its statement.');
+      if (!sale) return notFound('Sale', 'sales', 'All sales');
       const statement = store.statement(sale.id);
       const customer = customerOf(records, sale.customerId);
       return heading('Buyer statement', saleTitle(records, sale), printButton + link('Back to sale', saleUrl(sale.id))) + `<div class="report">${letterhead('Statement of account')}` +
@@ -19,7 +19,7 @@
     }
     if (type === 'receipt') {
       const receipt = records.receipts.find(item => item.id === params.get('receipt'));
-      if (!receipt) return unavailable('The requested money receipt could not be found.');
+      if (!receipt) return notFound('Money receipt', 'collections', 'All receipts');
       const sale = records.sales.find(item => item.id === receipt.saleId);
       const statement = store.statement(sale.id);
       return heading('Money receipt ' + receipt.no, saleTitle(records, sale), printButton + link('Back to sale', saleUrl(sale.id))) + `<div class="report receipt">${letterhead('Money receipt')}` +
@@ -27,6 +27,7 @@
         '<div class="signatures"><span>Received by (Accounts)</span><span>Authorised signature</span></div></div>';
     }
     const project = projectOf(records, projectId);
+    if (projectId && !project) return notFound('Project', 'reports', 'All reports');
     if (type === 'inventory' && project) {
       const rows = project.units.map(unit => {
         const sale = saleForUnit(records, unit.id);
