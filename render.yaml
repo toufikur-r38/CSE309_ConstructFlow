@@ -20,7 +20,7 @@ services:
       # The https://….onrender.com address Render gives the service. Writes from any other origin are refused.
       - key: APP_ORIGIN
         sync: false
-      # From the DEMO Supabase project, never the dev one.
+      # From the dev Supabase project: the live site runs on the same data as local development.
       - key: DATABASE_URL
         sync: false
       - key: SUPABASE_URL
