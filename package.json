@@ -13,8 +13,6 @@
     "migrate": "node db/migrate.js",
     "seed": "node db/seed.js",
     "test": "node tests/store.test.cjs && node tests/tables.test.cjs && node tests/ui.test.cjs && node --test tests/server.test.cjs tests/api/access.test.cjs",
-    "move-data": "node db/move-to-tables.js",
-    "demo": "node db/demo.js",
     "smoke": "node tests/smoke.cjs"
   },
   "dependencies": {

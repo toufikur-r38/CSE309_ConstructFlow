@@ -10,7 +10,7 @@ copy .env.example .env      (then fill in DATABASE_URL from Supabase)
 npm start                   (or npm run dev to restart on every change)
 ```
 
-Open `http://localhost:3000`. `http://localhost:3000/api/health` shows whether the database is reachable. Opening `index.html` straight from disk is no longer supported. Use **View as** in the header to switch roles until sign-in arrives (see [BACKEND-PLAN.md](BACKEND-PLAN.md)).
+Open `http://localhost:3000`. `http://localhost:3000/api/health` shows whether the database is reachable. Opening `index.html` straight from disk is no longer supported. Sign in with one of the accounts `npm run seed` creates (one per role, all with the `SEED_PASSWORD` from `.env`). The live site runs on Render at https://constructflow-9e1y.onrender.com, using the same database.
 
 ## Stages
 
@@ -61,7 +61,7 @@ Built through the same business rules on first load:
 
 ## Code and storage
 
-Open `index.html` (the dashboard). Each module has its own folder holding its pages and its script:
+`index.html` is the dashboard. Each module has its own folder holding its pages and its script:
 
 ```
 index.html     dashboard page          dashboard/    dashboard.js
@@ -78,12 +78,14 @@ core/          store.js (records and business rules, no UI) · context.js (route
                ui.js (shared helpers) · app.js (header, rendering, listeners) · app.css
 error.html     standalone error page (core/error.js): works without login or API
 server/        Express: app.js (headers, API, pages, errors) · config.js (.env) · db.js (Supabase Postgres)
-tests/         store.test.cjs, ui.test.cjs, server.test.cjs
-docs/          this guide, BACKEND-PLAN.md, and the high-fidelity design PDF
+               routes/ (auth, users, records API) · middleware/ (sign-in, access checks) · tables.js
+db/            migrate.js + migrations/ (builds the tables) · seed.js (one account per role)
+tests/         npm test (store, tables, ui, server, api/access) · smoke.cjs (checks a running site)
+docs/          this guide and BACKEND-PLAN.md
 ```
 
 - Each page names its module in `<body data-page="…">`. All pages load the same scripts, so any page can render any screen.
 - A module registers its screens on `CF.pages`, its project tabs on `CF.tabs`, its forms on `CF.forms`, and its buttons on `CF.actions`.
 - Run the checks from the project root: `npm test`.
 
-Records persist in this browser under `constructflow.records.v3`. Data from the earlier contractor version (`v2`) is not migrated. Roles are views, not authenticated accounts. Multi-user access needs the planned backend.
+Records are stored in Supabase Postgres, one table per kind of record, and every page loads and saves them through the server API. Each signed-in account sees only what its role and assigned projects allow; the server enforces this.

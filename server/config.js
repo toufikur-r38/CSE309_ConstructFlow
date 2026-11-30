@@ -4,10 +4,10 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
-// ENV_FILE picks another settings file (npm run demo -- migrate uses .env.demo). Only that one file is read,
+// ENV_FILE picks another settings file (for example ENV_FILE=.env.other npm run migrate). Only that one file is read,
 // so a setting missing from it can never silently come from the dev .env instead.
 const envFile = path.join(ROOT, process.env.ENV_FILE || '.env');
-if (process.env.ENV_FILE && !fs.existsSync(envFile)) throw new Error(`Settings file ${process.env.ENV_FILE} not found. Copy .env.example to ${process.env.ENV_FILE} and fill in the demo project's values.`);
+if (process.env.ENV_FILE && !fs.existsSync(envFile)) throw new Error(`Settings file ${process.env.ENV_FILE} not found. Copy .env.example to ${process.env.ENV_FILE} and fill in its values.`);
 require('dotenv').config({path: envFile, quiet: true});
 
 function required(name) {
