@@ -147,7 +147,9 @@ small { display: block; color: var(--muted); font-size: 11px; margin-top: 6px; l
 table { border-collapse: collapse; width: 100%; font-size: 13px; }
 th { text-align: left; background: var(--surface-soft); color: var(--muted); font-size: 11px; text-transform: uppercase; letter-spacing: .5px; }
 tbody tr:hover { background: var(--surface-soft); }
-th, td { padding: 14px 11px; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+/* Cells wrap only between words, so a narrow screen scrolls the table sideways instead of breaking words letter by letter. */
+th, td { padding: 14px 11px; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: normal; }
+th, td .button { white-space: nowrap; }
 td:last-child, th:last-child { text-align: right; }
 .project-name { font-weight: 650; }
 progress { display: block; height: 6px; width: 85px; accent-color: var(--navy); margin-top: 8px; }
@@ -313,6 +315,7 @@ details > div { max-width: calc(100vw - 24px); }
   .site-header nav { grid-column: 1 / -1; grid-row: 2; }
 }
 @media (max-width: 760px) {
+  .site-header { position: static; }
   .site-header { padding: 10px 12px; }
   .site-header nav > a, .site-header summary { padding: 8px 10px; }
   details > div { left: 0; right: auto; }

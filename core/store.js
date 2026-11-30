@@ -253,7 +253,7 @@
         {label: 'Developer–landowner share ratio agreed', done: land.developerShare > 0, section: 'land'}
       ];
       case 'Approval': return [
-        ...requiredPermits.map(type => ({label: type + ' approved', done: permitApproved(project, type), section: 'permits'})),
+        ...requiredPermits.map(type => ({label: type + ' received', done: permitApproved(project, type), section: 'permits'})),
         {label: 'Building and flats defined', done: project.units.length > 0, section: 'units'},
         {label: 'Landowner flats allocated (within 5% of the agreed share)', done: project.units.length > 0 && landShare(project).withinTolerance, section: 'units'},
         {label: 'Flat pricing set', done: project.pricing.ratePerSft > 0, section: 'units'},

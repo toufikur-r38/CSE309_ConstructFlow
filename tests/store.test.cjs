@@ -45,7 +45,7 @@ assert.equal(current(pid).status, 'Approval');
 assert.throws(() => admin.recordJv(pid, {}), /not available at the Approval stage/);
 
 // Approval stage: permits, flats, landowner share, pricing, and milestones.
-assert.throws(() => admin.advance(pid), /building plan approval approved/);
+assert.throws(() => admin.advance(pid), /building plan approval received/);
 const permits = Object.fromEntries(['Land use clearance', 'Building plan approval', 'Fire service NOC', 'Environmental clearance'].map(type => [type, admin.addPermit(pid, {type, refNo: 'REF-' + type.length, submittedAt: day(-190), fee: 10000}).id]));
 assert.throws(() => admin.addPermit(pid, {type: 'Fire service NOC', refNo: 'DUP', submittedAt: day(-190)}), /already submitted/);
 assert.throws(() => admin.decidePermit(pid, permits['Fire service NOC'], {decision: 'Approved', date: day(-195)}), /before submission/);

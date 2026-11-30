@@ -81,7 +81,8 @@
   function auditPage(records) {
     if (!can('activity')) return unavailable('Only the Administrator and the Managing Director can view the activity log.');
     const only = params.get('project');
-    let events = records.audit.filter(event => !only || event.projectId === only);
+    // Newest first by date, whatever order the events were recorded in.
+    let events = records.audit.filter(event => !only || event.projectId === only).sort((a, b) => b.at.localeCompare(a.at));
     if (params.get('filter') === 'projects') events = events.filter(event => event.action === 'Project updated');
     if (params.get('filter') === 'costs') events = events.filter(event => event.action === 'Expense updated');
     const historyLinks = link('All activity', url('activity')) + link('Project edits', url('activity', {filter: 'projects'})) + link('Expense edits', url('activity', {filter: 'costs'}));

@@ -176,8 +176,9 @@ Each day is one branch and one commit, and ends with a working app.
 - [Done] Day 1: foundation and error page
 - [Done] Day 2: login and accounts
 - [Done] Day 3: server store, REST routes and scope
-- [ ] Day 4: frontend cut-over
-- [ ] Day 5: usability polish
+- [Done] Day 4: frontend cut-over
+- [Done] Day 5: usability polish (tables on phones, dead-end booking buttons, activity order, checklist wording, port-in-use message)
+- [Done] Extra: records moved from the app_state JSON row into proper tables (migration 002, server/tables.js); app_state is kept as a backup
 - [ ] Day 6: deploy to Render
 - [ ] Day 7: buffer and rehearsal
 
@@ -244,7 +245,7 @@ Each module gets its own migration, SQL endpoints behind the same REST paths, an
 
 ## Risks
 
-- **Weak database design until Track B.** Track A stores records as one JSON row. If the teacher asks about the schema, explain this as the deliberate first step and show the Track B plan.
+- **Database design.** Records now live in proper tables (migration 002) with foreign keys. The business rules still run on one records object built from those tables (server/tables.js); splitting the rules into per-table SQL is the remaining Track B work.
 - **All writes run one at a time,** because of the single locked row. That is fine for a demo, but not for many users.
 - **Free Supabase projects pause after a week of inactivity, and free Render services sleep.** Open the app before the demo.
 - **Day 3 and day 4 are the heaviest.** If day 3 runs over, day 5 absorbs it.

@@ -10,7 +10,14 @@ try {
 const {createApp} = require('./app');
 const db = require('./db');
 
-const server = createApp().listen(config.port, () => {
+// Express 5 passes a start-up error (such as the port being in use) to this callback.
+const server = createApp().listen(config.port, error => {
+  if (error) {
+    console.error(error.code === 'EADDRINUSE'
+      ? `Port ${config.port} is already in use. Another ConstructFlow server is probably running: stop it, or set PORT in .env.`
+      : 'The server could not start: ' + error.message);
+    process.exit(1);
+  }
   console.log(`ConstructFlow is running at http://localhost:${server.address().port}`);
   console.log(`Database check: http://localhost:${server.address().port}/api/health`);
 });

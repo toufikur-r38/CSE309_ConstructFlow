@@ -38,7 +38,12 @@
     const open = records.projects.filter(project => SALE_STAGES.includes(project.status));
     const filters = `<form class="filters" data-form="filter">${select('project', 'Project', records.projects.map(project => [project.id, project.name]), projectId, 'All projects')}${select('status', 'Status', ['Booked', 'Agreement signed', 'Cancelled'], status, 'All statuses')}<button class="button" type="submit">Apply</button></form>`;
     return heading('Sales', 'Bookings, agreements, and cancellations across projects.') +
-      (can('sales') ? card('Book a flat', table(['Project', 'Available flats', ''], open.map(project => [escape(project.name), String(store.summary(project).available), link('Choose flat', projectUrl(project.id, 'sales'), true)]), 'No project is open for sales.')) : '') +
+      (can('sales') ? card('Book a flat', table(['Project', 'Available flats', ''], open.map(project => {
+        const available = store.summary(project).available;
+        const blocked = C.requiredPermits.some(type => !project.permits.some(item => item.type === type && item.status === 'Approved'));
+        const next = blocked ? '<span class="muted">Blocked until all permits are approved</span>' : available ? link('Choose flat', projectUrl(project.id, 'sales'), true) : '<span class="muted">All flats booked</span>';
+        return [escape(project.name), String(available), next];
+      }), 'No project is open for sales.')) : '') +
       `<div class="section-gap">${card('Sales register', filters + table(['Sale', 'Flat', 'Buyer', 'Price', 'Paid', 'Balance', 'Status', ''], saleRows(records, sales), 'No sales match these filters.'))}</div>`;
   }
 

@@ -42,7 +42,7 @@
         card('Overdue buyers', table(['Buyer', 'Flat', 'Overdue', 'Late by', ''], overdueRows(records, records.projects).slice(0, 8), 'No overdue installments.'), 'Follow up by phone before the next site visit.'),
         card('Due in the next 30 days', table(['Due', 'Buyer', 'Flat', 'Installment', 'Amount'], dueSoonRows(records, records.projects).slice(0, 8), 'Nothing falls due in the next 30 days.'))
       )}</div>` +
-      `<div class="section-gap">${card('Recent activity', table(['Date', 'Activity', 'Project', 'Details', 'By'], activityRows(records.audit.slice(0, 8), records)))}</div>`;
+      `<div class="section-gap">${card('Recent activity', table(['Date', 'Activity', 'Project', 'Details', 'By'], activityRows(records.audit.slice().sort((a, b) => b.at.localeCompare(a.at)).slice(0, 8), records)))}</div>`;
   }
 
   // systemDashboard(): the Administrator's start page. Accounts and settings only, no business figures.
