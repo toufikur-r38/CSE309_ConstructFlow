@@ -143,7 +143,7 @@ function userRoutes() {
       if (!rows[0]) throw httpError(404, 'Account not found.');
       if (!scopedRoles.includes(rows[0].role)) throw httpError(400, 'The Managing Director and the Administrator already see every project.');
       // Every id must be a project that exists in the records.
-      const known = await client.query(`select array(select p->>'id' from app_state, jsonb_array_elements(data->'projects') p where app_state.id = 1) as ids`);
+      const known = await client.query('select array(select id from projects) as ids');
       const ids = new Set(known.rows[0].ids);
       if (!projects.every(project => ids.has(project))) throw httpError(400, 'Choose the projects from the list.');
       await client.query('delete from project_members where user_id = $1', [id]);

@@ -1,7 +1,7 @@
 /* Creates (or resets) one demo account per role: npm run seed.
    Every demo account gets the password in SEED_PASSWORD, so no password is ever stored in the code.
    Running it again is safe: existing demo accounts get their name, role, password and projects reset.
-   It also REPLACES every business record in app_state with the five sample projects. */
+   It also REPLACES every business record in the tables with the five sample projects. */
 const DEMO_DOMAIN = 'example.com';
 const DEMO_ACCOUNTS = [
   {email: 'administrator', name: 'Farhana Chowdhury', role: 'administrator', projects: []},
