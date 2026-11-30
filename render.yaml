@@ -1,0 +1,31 @@
+# Render Blueprint: Render → New → Blueprint → pick this repository.
+# Values marked sync: false are typed into Render's dashboard once (they are secrets or depend on the URL).
+services:
+  - type: web
+    name: constructflow
+    runtime: node
+    plan: free
+    # Same region as the Supabase project (ap-southeast-1), so each database query is a short trip.
+    region: singapore
+    branch: main
+    buildCommand: npm ci --omit=dev
+    startCommand: npm start
+    # Render waits for this to answer 200 before sending traffic; it also checks the database connection.
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: "22"
+      # The https://….onrender.com address Render gives the service. Writes from any other origin are refused.
+      - key: APP_ORIGIN
+        sync: false
+      # From the DEMO Supabase project, never the dev one.
+      - key: DATABASE_URL
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false

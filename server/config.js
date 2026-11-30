@@ -1,9 +1,14 @@
 /* Settings, read once from the environment: the .env file locally, the host's settings in production.
    A missing required setting stops the server at start-up with a message saying what to fix. */
+const fs = require('node:fs');
 const path = require('node:path');
 
 const ROOT = path.join(__dirname, '..');
-require('dotenv').config({path: path.join(ROOT, '.env'), quiet: true});
+// ENV_FILE picks another settings file (npm run demo -- migrate uses .env.demo). Only that one file is read,
+// so a setting missing from it can never silently come from the dev .env instead.
+const envFile = path.join(ROOT, process.env.ENV_FILE || '.env');
+if (process.env.ENV_FILE && !fs.existsSync(envFile)) throw new Error(`Settings file ${process.env.ENV_FILE} not found. Copy .env.example to ${process.env.ENV_FILE} and fill in the demo project's values.`);
+require('dotenv').config({path: envFile, quiet: true});
 
 function required(name) {
   const value = (process.env[name] || '').trim();
