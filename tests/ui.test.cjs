@@ -320,6 +320,7 @@ for (const project of ['sample-lakeview', 'sample-seabreeze', 'sample-greenhaven
 }
 const pmForms = forms(await tabsOf('sample-lakeview', 'pm'));
 assert.ok(pmForms.has('site-log') && pmForms.has('material-request'));
+assert.doesNotMatch(await tabsOf('sample-lakeview', 'pm'), /Drawing register|Register drawing|name="(?:labour|weather|drawingId)"/);
 assert.ok(!pmForms.has('booking') && !pmForms.has('receipt') && !pmForms.has('pricing') && !pmForms.has('rfi-response'));
 const salesForms = forms(await tabsOf('sample-lakeview', 'sales'));
 assert.ok(salesForms.has('booking') && salesForms.has('pricing'));
