@@ -70,6 +70,11 @@ const finishing = admin.addPackage(pid, {name: 'Finishing', start: day(-20), end
 assert.throws(() => admin.addPackage(pid, {name: 'Too late', start: day(0), end: day(900)}), /within the project dates/);
 const draft = {name: 'Finishing works', start: day(-20), end: day(300)};
 admin.editPackage(pid, finishing, draft);
+const unused = admin.addPackage(pid, {...draft, name: 'Unused'});
+admin.addDrawing(pid, {packageId: unused.id, reference: 'UNUSED', revision: 'A', title: 'Sketch'});
+admin.deletePackage(pid, unused.id);
+assert.ok(!current(pid).packages.some(item => item.id === unused.id));
+assert.ok(!current(pid).drawings.some(item => item.packageId === unused.id));
 assert.equal(current(pid).packages.find(item => item.id === finishing).name, 'Finishing works');
 assert.throws(() => admin.editPackage(pid, finishing, {...draft, end: day(900)}), /within the project dates/);
 
@@ -79,6 +84,7 @@ assert.throws(() => admin.addCustomer({name: 'Copy', phone: '01811000000', nid: 
 const other = admin.addCustomer({name: 'Karima Begum', phone: '01911000000', nid: '1987000002', address: 'Dhaka'});
 assert.throws(() => admin.bookUnit(pid, {unitId: unit(pid, '1A').id, customerId: buyer.id, date: day(-170), bookingMoney: 100000, planType: 'monthly', installments: 2, firstDue: day(-140)}), /Landowner flats/);
 const milestoneSale = admin.bookUnit(pid, {unitId: unit(pid, '3A').id, customerId: buyer.id, date: day(-170), parking: 1, bookingMoney: 200000, downPayment: 1000000, planType: 'milestone'});
+assert.throws(() => admin.deletePackage(pid, structure), /sale installments/);
 assert.equal(milestoneSale.price, 1000 * 10000 + 500000 + 200000);
 assert.equal(milestoneSale.plan.reduce((total, item) => total + item.amount, 0), milestoneSale.price, 'The plan must add up to the price.');
 assert.deepEqual(milestoneSale.plan.map(item => item.kind), ['booking', 'down', 'milestone', 'milestone']);
@@ -137,6 +143,12 @@ assert.equal(admin.packageProgress(current(pid), current(pid).packages.find(item
 admin.addLog(pid, {packageId: finishing, progress: 100, date: day(-5), notes: 'Finishing complete'});
 admin.editPackage(pid, finishing, {...draft, name: 'Final finishing'});
 assert.ok(admin.snapshot().sales.some(sale => sale.plan.some(part => part.label === 'On completion: Final finishing')), 'a rename updates installment labels');
+assert.throws(() => admin.deletePackage(pid, finishing), /site updates/);
+const materialMilestone = admin.addPackage(pid, {...draft, name: 'Materials only'});
+const testRequest = admin.requestMaterials(pid, {packageId: materialMilestone.id, item: 'Cement', quantity: 1, unit: 'bag'});
+assert.throws(() => admin.deletePackage(pid, materialMilestone.id), /material requests/);
+admin.cancelRequest(pid, testRequest.id);
+admin.addLog(pid, {packageId: materialMilestone.id, progress: 100, date: day(-1), notes: 'Complete'});
 const steel = admin.requestMaterials(pid, {packageId: structure, item: 'Rod 500W', quantity: 2, unit: 'ton'});
 const order = admin.createOrder(pid, {requestId: steel.id, supplier: 'Steel House', rate: 95000, expected: day(-50)});
 assert.throws(() => admin.advance(pid), /purchase orders closed/);

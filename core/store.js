@@ -630,6 +630,20 @@
         }, 'site');
       },
 
+      // Deletes an unused milestone and its associated drawings.
+      deletePackage(projectId, packageId) {
+        return write('Milestone deleted', projectId, 'Unused milestone removed', (next, project) => {
+          stage(project, SITE_STAGES);
+          const item = find(project.packages, packageId, 'Milestone');
+          if (project.logs.some(log => log.packageId === item.id)) throw new Error('This milestone has site updates.');
+          if (project.requests.some(request => request.packageId === item.id)) throw new Error('This milestone has material requests.');
+          if (next.sales.some(sale => sale.plan.some(part => part.milestoneId === item.id))) throw new Error('This milestone has linked sale installments.');
+          project.drawings = project.drawings.filter(drawing => drawing.packageId !== item.id);
+          project.packages = project.packages.filter(milestone => milestone.id !== item.id);
+          return item;
+        }, 'site');
+      },
+
       addDrawing(projectId, input) {
         return write('Drawing registered', projectId, input.reference, (next, project) => {
           stage(project, SITE_STAGES);
