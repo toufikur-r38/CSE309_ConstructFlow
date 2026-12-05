@@ -659,16 +659,18 @@
         }, 'decide');
       },
 
+      // Records a site log and its cumulative percent.
       addLog(projectId, input) {
         return write('Site log recorded', projectId, 'Progress recorded against milestone', (next, project) => {
           stage(project, ['Construction']);
           const item = find(project.packages, input.packageId, 'Milestone');
           const quantity = number(input.quantity, 'Completed quantity', 0);
-          if (round(packageDone(project, item) + quantity) > item.quantity) throw new Error('Completed quantity exceeds the remaining milestone scope.');
+          const done = round(packageDone(project, item) + quantity);
+          if (done > item.quantity) throw new Error('Completed quantity exceeds the remaining milestone scope.');
           const drawing = input.drawingId ? find(project.drawings, input.drawingId, 'Drawing') : null;
           if (drawing && (drawing.packageId !== item.id || !drawing.approved)) throw new Error('Select an approved drawing for this milestone.');
           const log = {
-            id: id('log'), packageId: item.id, quantity, date: date(input.date, 'Log date'), notes: text(input.notes, 'Progress notes'),
+            id: id('log'), packageId: item.id, quantity, progress: Math.min(100, Math.floor(done * 100 / item.quantity)), date: date(input.date, 'Log date'), notes: text(input.notes, 'Progress notes'),
             labour: whole(input.labour || 0, 'Labour count', 0, 5000), weather: text(input.weather, 'Weather', false),
             blocker: text(input.blocker, 'Blocker', false), drawingId: drawing?.id || '',
             drawingReference: drawing ? drawing.reference + ' · Rev ' + drawing.revision : '', at: timestamp()

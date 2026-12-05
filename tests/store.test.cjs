@@ -116,7 +116,8 @@ assert.throws(() => admin.addLog(pid, {packageId: structure, quantity: 1, date: 
 admin.advance(pid);
 assert.equal(current(pid).status, 'Construction');
 assert.throws(() => admin.addLog(pid, {packageId: structure, quantity: 5, date: day(-60), notes: 'Too much'}), /exceeds/);
-admin.addLog(pid, {packageId: structure, quantity: 4, date: day(-60), notes: 'Roof slab cast', labour: 50, weather: 'Sunny'});
+assert.equal(admin.addLog(pid, {packageId: structure, quantity: 2, date: day(-65), notes: 'Half complete'}).progress, 50);
+admin.addLog(pid, {packageId: structure, quantity: 2, date: day(-60), notes: 'Roof slab cast', labour: 50, weather: 'Sunny'});
 const dueNow = admin.statement(milestoneSale.id).rows[2];
 assert.equal(dueNow.due, day(-45));
 assert.equal(dueNow.status, 'Overdue');
