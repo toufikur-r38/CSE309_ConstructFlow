@@ -140,6 +140,14 @@ async function boot(route, storage = memoryStorage(), {fail = () => 0, local = m
       for (const handler of listeners.submit || []) handler({target, preventDefault() {}});
       await settle();
     },
+    // Clicks the confirmation button with the action wired by the dialog.
+    async confirm() {
+      const target = element('confirmation-action');
+      target.id = 'confirmation-action';
+      target.closest = () => target;
+      for (const handler of listeners.click || []) handler({target});
+      await settle();
+    },
     click(target) {
       for (const handler of listeners.click || []) handler({target});
     },
@@ -257,6 +265,15 @@ assert.match(readonlyMilestone.html(), /Update history/);
 assert.doesNotMatch(readonlyMilestone.html(), /data-form=/);
 await editor.submit('edit-package', {name: 'Structure', weight: '3', start: today, end: ConstructFlow.addDays(today, 200)}, createdId, planned.id);
 assert.equal(store().project(createdId).packages[0].weight, 3);
+await editor.submit('package', {name: 'Temporary', weight: '1', start: today, end: today}, createdId);
+const temporary = store().project(createdId).packages.find(item => item.name === 'Temporary');
+const deletion = await boot('projects/workspace.html?project=' + createdId + '&milestone=' + temporary.id + '#construction', storage);
+assert.match(deletion.html(), /data-action="delete-package"/);
+await deletion.action('delete-package', createdId, temporary.id);
+assert.ok(store().project(createdId).packages.some(item => item.id === temporary.id));
+await deletion.confirm();
+assert.ok(!new URL(deletion.href()).searchParams.has('milestone'));
+assert.ok(!store().project(createdId).packages.some(item => item.id === temporary.id));
 
 const people = (await boot('customers/index.html', storage));
 await people.submit('customer', {name: 'New Buyer', phone: '01733000000', nid: '1990111222', email: '', address: 'Gulshan'});

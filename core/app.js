@@ -15,6 +15,7 @@ document.addEventListener('DOMContentLoaded', () => {
   };
   // Actions that ask "Are you sure?" first: [question, action to run after confirming].
   const confirmations = {
+    'delete-package': ['Delete this milestone and its drawings?', 'confirm-delete-package'],
     'void-cost': ['Void this expense? It remains in the activity history.', 'confirm-void'],
     'cancel-order': ['Cancel this purchase order without receiving it?', 'confirm-cancel-order'],
     advance: ['Move this project to the next stage? Records from the current stage will be locked.', 'confirm-advance']

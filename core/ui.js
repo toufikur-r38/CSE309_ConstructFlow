@@ -27,6 +27,7 @@
   const can = permission => C.permissions[permission].includes(user.role);
 
   const actionPermission = {
+    'delete-package': 'site', 'confirm-delete-package': 'site',
     advance: 'project', 'approve-drawing': 'decide', rfi: 'site', 'approve-change': 'decide', 'reject-change': 'decide',
     'cancel-request': 'procurement', 'receive-order': 'procurement', 'cancel-order': 'decide', 'resolve-punch': 'site',
     'void-cost': 'decide'

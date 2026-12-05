@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const {C, params, page, user, projectId, store, assetUrl, url, can, tabs, tabLabels, stageLabels, SALE_STAGES, SITE_STAGES, extraPermits, escape, money, short, day, today, sft, badge, disabled, isOpen, projectUrl, saleUrl, link, button, input, textarea, select, form, table, card, stack, columns, definitionList, callout, heading, metric, customerOf, unitOf, projectOf, saleForUnit, soldCount, stepper, notFound, milestoneTable, changeTable, readiness} = CF.ui;
+  const {C, params, page, user, projectId, store, navigate, STOP, assetUrl, url, can, tabs, tabLabels, stageLabels, SALE_STAGES, SITE_STAGES, extraPermits, escape, money, short, day, today, sft, badge, disabled, isOpen, projectUrl, saleUrl, link, button, input, textarea, select, form, table, card, stack, columns, definitionList, callout, heading, metric, customerOf, unitOf, projectOf, saleForUnit, soldCount, stepper, notFound, milestoneTable, changeTable, readiness} = CF.ui;
 
   function workspace(project, records) {
     if (!project) return CF.pages.projects(records, 'Select a project');
@@ -183,7 +183,7 @@
       card(editing.name, definitionList([['Weight', editing.weight || 1], ['Start', day(editing.start)], ['Completion', day(editing.end)], ['Progress', `${store.packageProgress(project, editing)}%`]]) + `<div class="actions">${link('All milestones', projectUrl(project.id, 'construction'))}</div>`),
       card('Update history', logs || '<p class="empty">No updates recorded.</p>'),
       onSite ? card('Record progress', form('site-log', logFields, 'Save update', true, project.id)) : '',
-      planning ? card('Edit milestone', form('edit-package', packageFields(editing), 'Save milestone', true, project.id, editing.id)) : ''
+      planning ? card('Edit milestone', form('edit-package', packageFields(editing), 'Save milestone', true, project.id, editing.id) + `<div class="actions">${button('Delete milestone', 'delete-package', editing.id, true, project.id)}</div>`) : ''
     );
     return stack(
       card('Construction milestones', milestoneTable(project), 'Delayed milestones have passed their planned completion date without reaching 100%.'),
@@ -282,6 +282,12 @@
   });
 
   Object.assign(CF.actions, {
+    // Deletes the selected milestone and returns to the construction list.
+    'confirm-delete-package': async (pid, id) => {
+      await store.deletePackage(pid, id);
+      navigate(projectUrl(pid, 'construction'));
+      return STOP;
+    },
     'confirm-advance': async pid => {await store.advance(pid);},
     'approve-drawing': async (pid, id) => {await store.approveDrawing(pid, id);},
     rfi: async (pid, id) => {await store.raiseRfi(pid, id);},
