@@ -285,9 +285,8 @@
 
   // milestoneTable(): progress per milestone, with an Edit link on each row when editable.
   function milestoneTable(project, editable = false) {
-    return table(['Milestone', 'Schedule', 'Weight', 'Completed', 'Progress', 'Status', ...(editable ? [''] : [])], project.packages.map(item => [
+    return table(['Milestone', 'Schedule', 'Weight', 'Progress', 'Status', ...(editable ? [''] : [])], project.packages.map(item => [
       escape(item.name), `${day(item.start)}<small>to ${day(item.end)}</small>`, item.weight || 1,
-      `${C.round(project.logs.filter(log => log.packageId === item.id).reduce((value, log) => value + log.quantity, 0))} / ${item.quantity} ${escape(item.unit)}`,
       `${Math.round(store.packageProgress(project, item))}%<progress max="100" value="${Math.round(store.packageProgress(project, item))}" aria-label="${escape(item.name)} progress"></progress>`,
       badge(milestoneState(project, item)),
       ...(editable ? [link('Edit', projectUrl(project.id, 'construction', {milestone: item.id}))] : [])

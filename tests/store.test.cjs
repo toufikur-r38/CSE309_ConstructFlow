@@ -17,7 +17,7 @@ const unit = (id, label) => current(id).units.find(item => item.label === label)
 const samples = admin.snapshot();
 assert.deepEqual(samples.projects.map(project => project.status), ['Construction', 'Handover', 'Closed', 'Approval', 'Land']);
 const lake = current('sample-lakeview');
-const weighted = {...lake, packages: [{id: 'a', quantity: 1, weight: 1}, {id: 'b', quantity: 1, weight: 3}], logs: [{packageId: 'a', quantity: 1}]};
+const weighted = {...lake, packages: [{id: 'a', quantity: 1, weight: 1}, {id: 'b', quantity: 1, weight: 3}], logs: [{packageId: 'a', progress: 100}]};
 assert.equal(admin.summary(weighted).progress, 25);
 weighted.logs[0].packageId = 'b';
 assert.equal(admin.summary(weighted).progress, 75);
@@ -112,22 +112,23 @@ assert.throws(() => admin.addReceipt({saleId: cancelled.id, date: day(-139), amo
 assert.equal(admin.finance(current(pid)).forfeited, 30000);
 
 // Construction: milestone completion makes construction-linked installments fall due.
-assert.throws(() => admin.addLog(pid, {packageId: structure, quantity: 1, date: day(-100), notes: 'Too early'}), /Approval stage/);
+assert.throws(() => admin.addLog(pid, {packageId: structure, progress: 25, date: day(-100), notes: 'Too early'}), /Approval stage/);
 admin.advance(pid);
 assert.equal(current(pid).status, 'Construction');
-assert.throws(() => admin.addLog(pid, {packageId: structure, quantity: 5, date: day(-60), notes: 'Too much'}), /exceeds/);
-assert.equal(admin.addLog(pid, {packageId: structure, quantity: 2, date: day(-65), notes: 'Half complete'}).progress, 50);
-admin.addLog(pid, {packageId: structure, quantity: 2, date: day(-60), notes: 'Roof slab cast', labour: 50, weather: 'Sunny'});
+assert.throws(() => admin.addLog(pid, {packageId: structure, progress: 101, date: day(-60), notes: 'Too much'}), /Percent complete/);
+assert.equal(admin.addLog(pid, {packageId: structure, progress: 50, date: day(-65), notes: 'Half complete'}).progress, 50);
+admin.addLog(pid, {packageId: structure, progress: 100, date: day(-60), notes: 'Roof slab cast', labour: 50, weather: 'Sunny'});
 const dueNow = admin.statement(milestoneSale.id).rows[2];
 assert.equal(dueNow.due, day(-45));
 assert.equal(dueNow.status, 'Overdue');
 assert.equal(dueNow.daysLate, 45);
 assert.equal(admin.statement(monthlySale.id).overdue, admin.statement(monthlySale.id).rows.reduce((total, row) => total + row.amount, 0), 'Every unpaid monthly installment is overdue.');
 assert.throws(() => admin.advance(pid), /milestones complete/);
-admin.addLog(pid, {packageId: finishing, quantity: 40, date: day(-5), notes: 'Finishing started'});
-assert.throws(() => admin.editPackage(pid, finishing, {...draft, quantity: 30}), /cannot be below the 40/);
-admin.addLog(pid, {packageId: finishing, quantity: 60, date: day(-5), notes: 'Finishing complete'});
-assert.throws(() => admin.editPackage(pid, finishing, {...draft, quantity: 200}), /completed milestone cannot change/);
+admin.addLog(pid, {packageId: finishing, progress: 40, date: day(-5), notes: 'Finishing started'});
+assert.throws(() => admin.addLog(pid, {packageId: finishing, progress: 30, date: day(-6), notes: 'Old update'}), /before the previous/);
+admin.addLog(pid, {packageId: finishing, progress: 30, date: day(-5), notes: 'Correction'});
+assert.equal(admin.packageProgress(current(pid), current(pid).packages.find(item => item.id === finishing)), 30);
+admin.addLog(pid, {packageId: finishing, progress: 100, date: day(-5), notes: 'Finishing complete'});
 admin.editPackage(pid, finishing, {...draft, name: 'Final finishing'});
 assert.ok(admin.snapshot().sales.some(sale => sale.plan.some(part => part.label === 'On completion: Final finishing')), 'a rename updates installment labels');
 const steel = admin.requestMaterials(pid, {packageId: structure, item: 'Rod 500W', quantity: 2, unit: 'ton'});

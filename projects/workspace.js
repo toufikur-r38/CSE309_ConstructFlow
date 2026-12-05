@@ -145,10 +145,9 @@
     const planning = can('site') && SITE_STAGES.includes(project.status);
     const onSite = can('site') && project.status === 'Construction';
     const editing = planning && project.packages.find(item => item.id === params.get('milestone'));
-    const locked = editing && store.packageProgress(project, editing) >= 100;
     // packageFields(): the milestone inputs, empty for a new one or filled in for an edit.
-    const packageFields = (item, fixed) => input('name', 'Milestone', item?.name, 'text', 'required placeholder="e.g. 4th–6th floor slabs"') +
-      `<div class="form-row">${input('quantity', 'Planned quantity', item?.quantity, 'number', 'min="0.01" step="0.01" required' + (fixed ? ' readonly' : ''))}${input('unit', 'Unit', item?.unit, 'text', 'required placeholder="slabs, piles, %, lot"')}</div>` +
+    const packageFields = item => input('name', 'Milestone', item?.name, 'text', 'required placeholder="e.g. 4th–6th floor slabs"') +
+      `<div class="form-row">${input('quantity', 'Planned quantity', item?.quantity, 'number', 'min="0.01" step="0.01" required')}${input('unit', 'Unit', item?.unit, 'text', 'required placeholder="slabs, piles, %, lot"')}</div>` +
       input('weight', 'Weight', item?.weight || 1, 'number', 'min="1" max="100" step="0.01" required') +
       `<div class="form-row">${input('start', 'Start', item?.start || project.start, 'date', `required min="${project.start}" max="${project.end}"`)}${input('end', 'Completion', item?.end || project.end, 'date', `required min="${project.start}" max="${project.end}"`)}</div>`;
     const drawingRows = project.drawings.map(drawing => [
@@ -162,14 +161,14 @@
     const first = project.packages.find(item => store.packageProgress(project, item) < 100) || project.packages[0];
     const drawings = project.drawings.filter(drawing => drawing.packageId === first?.id && drawing.approved);
     const logFields = select('packageId', 'Milestone', project.packages.map(item => [item.id, `${item.name} (${item.unit})`]), first?.id) +
-      `<div class="form-row three">${input('date', 'Date', today(), 'date', 'required')}${input('quantity', 'Quantity completed', '', 'number', 'min="0" step="0.01" required')}${input('labour', 'Labour on site', '', 'number', 'min="0" step="1"')}</div>` +
+      `<div class="form-row three">${input('date', 'Date', today(), 'date', 'required')}${input('progress', 'Percent complete', '', 'number', 'min="0" max="100" step="1" required')}${input('labour', 'Labour on site', '', 'number', 'min="0" step="1"')}</div>` +
       `<div class="form-row">${select('weather', 'Weather', ['Sunny', 'Cloudy', 'Rain in the afternoon', 'Heavy rain', 'Storm / work stopped'])}${select('drawingId', 'Approved drawing', drawings.map(drawing => [drawing.id, drawing.reference + ' · Rev ' + drawing.revision]), '', 'No drawing reference')}</div>` +
       textarea('notes', 'Work done today') + textarea('blocker', 'Blocker / clarification needed (optional)', '', false);
     const logs = project.logs.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12).map(log => {
       const item = project.packages.find(pkg => pkg.id === log.packageId);
       const rfi = project.rfis.find(record => record.logId === log.id);
       return `<article class="record">
-        <div class="section-heading"><h3>${escape(item?.name)} · ${log.quantity} ${escape(item?.unit)}</h3><span class="muted">${day(log.date)}</span></div>
+        <div class="section-heading"><h3>${escape(item?.name)} · ${log.progress ?? 0}%</h3><span class="muted">${day(log.date)}</span></div>
         <p>${escape(log.notes)}</p>
         <p class="status-line">${log.labour ? log.labour + ' workers · ' : ''}${escape(log.weather || '')}${log.drawingReference ? ' · ' + escape(log.drawingReference) : ''}</p>
         ${log.blocker ? `<div class="callout"><strong>Blocker:</strong> ${escape(log.blocker)}</div>${rfi ? '<span class="status-line">RFI raised</span>' : button('Raise RFI', 'rfi', log.id, onSite, project.id)}` : ''}
@@ -183,8 +182,7 @@
       </article>`).join('');
     return stack(
       card('Construction milestones', milestoneTable(project, planning), 'Delayed milestones have passed their planned completion date without reaching 100%.'),
-      editing ? card('Edit milestone: ' + editing.name, form('edit-package', packageFields(editing, locked), 'Save milestone', true, project.id, editing.id) + `<div class="actions">${link('Close editor', projectUrl(project.id, 'construction'))}</div>`,
-        locked ? 'This milestone is complete, so its planned quantity is locked.' : 'Changing the planned quantity does not rescale the site logs; the percent is recalculated from them.') : '',
+      editing ? card('Edit milestone: ' + editing.name, form('edit-package', packageFields(editing), 'Save milestone', true, project.id, editing.id) + `<div class="actions">${link('Close editor', projectUrl(project.id, 'construction'))}</div>`) : '',
       columns(
         card('Daily site log', project.status === 'Construction' ? form('site-log', logFields, 'Save site log', onSite && project.packages.length > 0, project.id) : `<p class="status-line">Site logs are recorded during the Construction stage.</p>`),
         stack(card('Recent site records', logs || '<p class="empty">No site activity recorded.</p>'), card('Requests for information', rfis || '<p class="empty">No RFIs. Raise one from a site log blocker.</p>'))

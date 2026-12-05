@@ -52,7 +52,7 @@ const TABLES = [
     ['milestone_id', 'packageId', 'ref'], ['reference', 'reference', 'text'], ['revision', 'revision', 'text'], ['title', 'title', 'text'],
     ['url', 'url', 'text'], ['approved', 'approved', 'bool'], ['superseded', 'superseded', 'bool']]},
   {name: 'site_logs', parent: 'projects', list: 'logs', cols: [
-    ['milestone_id', 'packageId', 'ref'], ['quantity', 'quantity', 'num'], ['progress', 'progress', 'int'], ['date', 'date', 'day'], ['notes', 'notes', 'text'],
+    ['milestone_id', 'packageId', 'ref'], ['progress', 'progress', 'int'], ['date', 'date', 'day'], ['notes', 'notes', 'text'],
     ['labour', 'labour', 'int'], ['weather', 'weather', 'text'], ['blocker', 'blocker', 'text'], ['drawing_id', 'drawingId', 'text'],
     ['drawing_reference', 'drawingReference', 'text'], ['at', 'at', 'time']]},
   {name: 'rfis', parent: 'projects', list: 'rfis', cols: [
