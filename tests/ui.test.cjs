@@ -250,6 +250,11 @@ await (await boot('projects/workspace.html?project=' + createdId + '#constructio
 const planned = store().project(createdId).packages[0];
 const editor = await boot('projects/workspace.html?project=' + createdId + '&milestone=' + planned.id + '#construction', storage);
 assert.match(editor.html(), /data-form="edit-package"/);
+assert.match(editor.html(), /Update history/);
+assert.match(editor.html(), /<h2>Structure<\/h2>/);
+const readonlyMilestone = await boot('projects/workspace.html?project=' + createdId + '&milestone=' + planned.id + '&role=viewer#construction', storage);
+assert.match(readonlyMilestone.html(), /Update history/);
+assert.doesNotMatch(readonlyMilestone.html(), /data-form=/);
 await editor.submit('edit-package', {name: 'Structure', weight: '3', start: today, end: ConstructFlow.addDays(today, 200)}, createdId, planned.id);
 assert.equal(store().project(createdId).packages[0].weight, 3);
 
