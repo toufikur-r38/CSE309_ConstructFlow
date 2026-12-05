@@ -246,12 +246,12 @@ assert.deepEqual(Object.keys(labels), ['1A', '1B', '2A', '2B']);
 await units.submit('allocate', {['unit_' + labels['1A']]: 'on', ['unit_' + labels['1B']]: 'on'}, createdId);
 await units.submit('pricing', {ratePerSft: '12000', parkingPrice: '700000', utilityCharge: '150000'}, createdId);
 assert.match((await boot('projects/workspace.html?project=' + createdId + '&unit=' + labels['2A'] + '#units', storage)).html(), /Book this flat/);
-await (await boot('projects/workspace.html?project=' + createdId + '#construction', storage)).submit('package', {name: 'Structure', quantity: '2', unit: 'slabs', start: today, end: ConstructFlow.addDays(today, 200)}, createdId);
+await (await boot('projects/workspace.html?project=' + createdId + '#construction', storage)).submit('package', {name: 'Structure', weight: '2', start: today, end: ConstructFlow.addDays(today, 200)}, createdId);
 const planned = store().project(createdId).packages[0];
 const editor = await boot('projects/workspace.html?project=' + createdId + '&milestone=' + planned.id + '#construction', storage);
 assert.match(editor.html(), /data-form="edit-package"/);
-await editor.submit('edit-package', {name: 'Structure', quantity: '3', unit: 'floors', start: today, end: ConstructFlow.addDays(today, 200)}, createdId, planned.id);
-assert.equal(store().project(createdId).packages[0].unit, 'floors');
+await editor.submit('edit-package', {name: 'Structure', weight: '3', start: today, end: ConstructFlow.addDays(today, 200)}, createdId, planned.id);
+assert.equal(store().project(createdId).packages[0].weight, 3);
 
 const people = (await boot('customers/index.html', storage));
 await people.submit('customer', {name: 'New Buyer', phone: '01733000000', nid: '1990111222', email: '', address: 'Gulshan'});

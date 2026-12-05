@@ -47,7 +47,7 @@ const TABLES = [
     ['handover_date', 'handover.date', 'day'], ['handover_received_by', 'handover.receivedBy', 'text'], ['handover_letter_no', 'handover.letterNo', 'text']],
   groups: {handover: 'handover_date'}},
   {name: 'milestones', parent: 'projects', list: 'packages', cols: [
-    ['name', 'name', 'text'], ['quantity', 'quantity', 'num'], ['unit', 'unit', 'text'], ['weight', 'weight', 'num'], ['start_date', 'start', 'day'], ['end_date', 'end', 'day']]},
+    ['name', 'name', 'text'], ['weight', 'weight', 'num'], ['start_date', 'start', 'day'], ['end_date', 'end', 'day']]},
   {name: 'drawings', parent: 'projects', list: 'drawings', cols: [
     ['milestone_id', 'packageId', 'ref'], ['reference', 'reference', 'text'], ['revision', 'revision', 'text'], ['title', 'title', 'text'],
     ['url', 'url', 'text'], ['approved', 'approved', 'bool'], ['superseded', 'superseded', 'bool']]},

@@ -368,7 +368,7 @@
       const start = date(input.start, 'Milestone start');
       const end = date(input.end, 'Milestone completion');
       if (start < project.start || end > project.end || end < start) throw new Error('Milestone dates must be within the project dates.');
-      return {name: text(input.name, 'Milestone name'), quantity: number(input.quantity, 'Planned quantity', 0.01), unit: text(input.unit, 'Unit'), weight: number(input.weight ?? 1, 'Weight', 1, 100), start, end};
+      return {name: text(input.name, 'Milestone name'), weight: number(input.weight ?? 1, 'Weight', 1, 100), start, end};
     }
 
     function saleOf(next, project, saleId) {
@@ -902,7 +902,7 @@
       s.defineBuilding(pid, building);
       if (landownerFlats) s.allocateLandowner(pid, landownerFlats.map(label => unitId(pid, label)));
       if (pricing) s.setPricing(pid, pricing);
-      return {pid, milestones: (milestones || []).map(([name, quantity, unit, start, end], index) => s.addPackage(pid, {name, quantity, unit, weight: [20, 50, 25, 5][index] ?? 1, start: day(start), end: day(end)}).id)};
+      return {pid, milestones: (milestones || []).map(([name, start, end], index) => s.addPackage(pid, {name, weight: [20, 50, 25, 5][index] ?? 1, start: day(start), end: day(end)}).id)};
     }
 
     // Records a cumulative update for a sample milestone.
@@ -943,9 +943,9 @@
       {storeys: 9, basements: 0, parkingSlots: 16, types: [{code: 'A', sizeSft: 1650, beds: 3}, {code: 'B', sizeSft: 1450, beds: 3}]},
       ['2A', '2B', '3B', '4A', '4B', '5B', '6A'],
       {ratePerSft: 14000, parkingPrice: 1500000, utilityCharge: 350000},
-      [['Piling & foundation', 120, 'piles', -300, -240], ['Ground floor slab', 1, 'slab', -240, -210], ['1st–3rd floor slabs', 3, 'slabs', -210, -140],
-        ['4th–6th floor slabs', 3, 'slabs', -140, -60], ['7th–9th floor slabs & roof', 4, 'slabs', -60, 20], ['Brickwork & plaster', 100, '%', -30, 140],
-        ['Tiles, doors & fittings', 100, '%', 100, 250], ['Lift, generator & utility connections', 1, 'lot', 220, 290]]
+      [['Piling & foundation', -300, -240], ['Ground floor slab', -240, -210], ['1st–3rd floor slabs', -210, -140],
+        ['4th–6th floor slabs', -140, -60], ['7th–9th floor slabs & roof', -60, 20], ['Brickwork & plaster', -30, 140],
+        ['Tiles, doors & fittings', 100, 250], ['Lift, generator & utility connections', 220, 290]]
     );
     const [piling, ground, slabs13, slabs46, slabs79, brickwork] = lake.milestones;
     const L = lake.pid;
@@ -1003,7 +1003,7 @@
       {storeys: 6, basements: 0, parkingSlots: 8, types: [{code: 'A', sizeSft: 1300, beds: 3}, {code: 'B', sizeSft: 1100, beds: 2}]},
       ['1A', '1B', '2A', '2B', '3A', '3B'],
       {ratePerSft: 9500, parkingPrice: 800000, utilityCharge: 250000},
-      [['Piling & foundation', 1, 'lot', -800, -700], ['Superstructure (6 floors)', 6, 'slabs', -700, -420], ['Brickwork, plaster & finishing', 100, '%', -420, -120], ['Lift, generator & utility connections', 1, 'lot', -150, -60]]
+      [['Piling & foundation', -800, -700], ['Superstructure (6 floors)', -700, -420], ['Brickwork, plaster & finishing', -420, -120], ['Lift, generator & utility connections', -150, -60]]
     );
     const S = sea.pid;
     const seaBuyers = [['4A', ayesha], ['4B', zahid], ['5A', mosharraf], ['5B', shirin], ['6A', habib], ['6B', rubina]];
@@ -1033,7 +1033,7 @@
       {storeys: 5, basements: 0, parkingSlots: 6, types: [{code: 'A', sizeSft: 1100, beds: 3}, {code: 'B', sizeSft: 950, beds: 2}]},
       ['1A', '1B', '2A', '2B', '3B'],
       {ratePerSft: 8500, parkingPrice: 600000, utilityCharge: 200000},
-      [['Foundation', 1, 'lot', -1200, -1100], ['Superstructure (5 floors)', 5, 'slabs', -1100, -800], ['Finishing & utilities', 100, '%', -800, -300]]
+      [['Foundation', -1200, -1100], ['Superstructure (5 floors)', -1100, -800], ['Finishing & utilities', -800, -300]]
     );
     const H = shapla.pid;
     const shaplaSales = [['3A', kalam], ['4A', selina], ['4B', mizan], ['5A', tahmina], ['5B', golam]].map(([label, customer], index) => {

@@ -65,10 +65,10 @@ assert.throws(() => admin.allocateLandowner(pid, ids(['1A', '1B', '2A', '2B', '3
 admin.allocateLandowner(pid, ids(['1A', '1B', '2A', '2B']));
 assert.ok(admin.landShare(current(pid)).withinTolerance);
 admin.setPricing(pid, {ratePerSft: 10000, parkingPrice: 500000, utilityCharge: 200000});
-const structure = admin.addPackage(pid, {name: 'Structure', quantity: 4, unit: 'slabs', start: day(-150), end: day(-20)}).id;
-const finishing = admin.addPackage(pid, {name: 'Finishing', quantity: 100, unit: '%', start: day(-20), end: day(300)}).id;
-assert.throws(() => admin.addPackage(pid, {name: 'Too late', quantity: 1, unit: 'lot', start: day(0), end: day(900)}), /within the project dates/);
-const draft = {name: 'Finishing works', quantity: 100, unit: '%', start: day(-20), end: day(300)};
+const structure = admin.addPackage(pid, {name: 'Structure', start: day(-150), end: day(-20)}).id;
+const finishing = admin.addPackage(pid, {name: 'Finishing', start: day(-20), end: day(300)}).id;
+assert.throws(() => admin.addPackage(pid, {name: 'Too late', start: day(0), end: day(900)}), /within the project dates/);
+const draft = {name: 'Finishing works', start: day(-20), end: day(300)};
 admin.editPackage(pid, finishing, draft);
 assert.equal(current(pid).packages.find(item => item.id === finishing).name, 'Finishing works');
 assert.throws(() => admin.editPackage(pid, finishing, {...draft, end: day(900)}), /within the project dates/);

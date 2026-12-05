@@ -147,7 +147,6 @@
     const editing = planning && project.packages.find(item => item.id === params.get('milestone'));
     // packageFields(): the milestone inputs, empty for a new one or filled in for an edit.
     const packageFields = item => input('name', 'Milestone', item?.name, 'text', 'required placeholder="e.g. 4th–6th floor slabs"') +
-      `<div class="form-row">${input('quantity', 'Planned quantity', item?.quantity, 'number', 'min="0.01" step="0.01" required')}${input('unit', 'Unit', item?.unit, 'text', 'required placeholder="slabs, piles, %, lot"')}</div>` +
       input('weight', 'Weight', item?.weight || 1, 'number', 'min="1" max="100" step="0.01" required') +
       `<div class="form-row">${input('start', 'Start', item?.start || project.start, 'date', `required min="${project.start}" max="${project.end}"`)}${input('end', 'Completion', item?.end || project.end, 'date', `required min="${project.start}" max="${project.end}"`)}</div>`;
     const drawingRows = project.drawings.map(drawing => [
@@ -160,7 +159,7 @@
       `<div class="form-row">${input('reference', 'Drawing no.', '', 'text', 'required placeholder="STR-S04"')}${input('revision', 'Revision', '', 'text', 'required')}</div>` + input('title', 'Title', '', 'text', 'required') + input('url', 'Document link (optional)', '', 'url');
     const first = project.packages.find(item => store.packageProgress(project, item) < 100) || project.packages[0];
     const drawings = project.drawings.filter(drawing => drawing.packageId === first?.id && drawing.approved);
-    const logFields = select('packageId', 'Milestone', project.packages.map(item => [item.id, `${item.name} (${item.unit})`]), first?.id) +
+    const logFields = select('packageId', 'Milestone', project.packages.map(item => [item.id, item.name]), first?.id) +
       `<div class="form-row three">${input('date', 'Date', today(), 'date', 'required')}${input('progress', 'Percent complete', '', 'number', 'min="0" max="100" step="1" required')}${input('labour', 'Labour on site', '', 'number', 'min="0" step="1"')}</div>` +
       `<div class="form-row">${select('weather', 'Weather', ['Sunny', 'Cloudy', 'Rain in the afternoon', 'Heavy rain', 'Storm / work stopped'])}${select('drawingId', 'Approved drawing', drawings.map(drawing => [drawing.id, drawing.reference + ' · Rev ' + drawing.revision]), '', 'No drawing reference')}</div>` +
       textarea('notes', 'Work done today') + textarea('blocker', 'Blocker / clarification needed (optional)', '', false);
