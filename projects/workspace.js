@@ -2,7 +2,7 @@
 (function () {
   'use strict';
 
-  const {C, params, page, user, projectId, store, assetUrl, url, can, tabs, tabLabels, stageLabels, SALE_STAGES, SITE_STAGES, extraPermits, escape, money, short, day, today, sft, badge, disabled, isOpen, projectUrl, saleUrl, link, button, input, textarea, select, form, table, card, stack, columns, definitionList, callout, heading, metric, customerOf, unitOf, projectOf, saleForUnit, soldCount, stepper, notFound, milestoneTable, changeTable, readiness} = CF.ui;
+  const {C, params, page, user, projectId, store, navigate, STOP, url, can, tabs, tabLabels, stageLabels, SALE_STAGES, SITE_STAGES, extraPermits, escape, money, short, day, today, sft, badge, disabled, isOpen, projectUrl, saleUrl, link, button, input, textarea, select, form, table, card, stack, columns, definitionList, callout, heading, metric, customerOf, unitOf, projectOf, saleForUnit, soldCount, stepper, notFound, milestoneTable, changeTable, readiness} = CF.ui;
 
   function workspace(project, records) {
     if (!project) return CF.pages.projects(records, 'Select a project');
@@ -140,37 +140,25 @@
     );
   }
 
-  // constructionTab(): milestones, site logs, RFIs and drawings; ?milestone= opens that milestone for editing.
+  // Shows construction activity or the selected milestone's details and history.
   function constructionTab(project) {
     const planning = can('site') && SITE_STAGES.includes(project.status);
     const onSite = can('site') && project.status === 'Construction';
-    const editing = planning && project.packages.find(item => item.id === params.get('milestone'));
-    const locked = editing && store.packageProgress(project, editing) >= 100;
+    const editing = project.packages.find(item => item.id === params.get('milestone'));
     // packageFields(): the milestone inputs, empty for a new one or filled in for an edit.
-    const packageFields = (item, fixed) => input('name', 'Milestone', item?.name, 'text', 'required placeholder="e.g. 4th–6th floor slabs"') +
-      `<div class="form-row">${input('quantity', 'Planned quantity', item?.quantity, 'number', 'min="0.01" step="0.01" required' + (fixed ? ' readonly' : ''))}${input('unit', 'Unit', item?.unit, 'text', 'required placeholder="slabs, piles, %, lot"')}</div>` +
+    const packageFields = item => input('name', 'Milestone', item?.name, 'text', 'required placeholder="e.g. 4th–6th floor slabs"') +
+      input('weight', 'Weight', item?.weight || 1, 'number', 'min="1" max="100" step="0.01" required') +
       `<div class="form-row">${input('start', 'Start', item?.start || project.start, 'date', `required min="${project.start}" max="${project.end}"`)}${input('end', 'Completion', item?.end || project.end, 'date', `required min="${project.start}" max="${project.end}"`)}</div>`;
-    const drawingRows = project.drawings.map(drawing => [
-      `${escape(drawing.reference)}<small>${escape(drawing.title)}</small>`, escape(drawing.revision), escape(project.packages.find(item => item.id === drawing.packageId)?.name),
-      badge(drawing.approved ? 'Approved' : drawing.superseded ? 'Superseded' : 'Pending'),
-      (drawing.url ? `<a href="${escape(assetUrl(drawing.url))}" target="_blank" rel="noopener noreferrer">Open</a> ` : '') +
-      (!drawing.approved && !drawing.superseded ? button('Approve', 'approve-drawing', drawing.id, can('decide') && SITE_STAGES.includes(project.status), project.id) : '')
-    ]);
-    const drawingFields = select('packageId', 'Milestone', project.packages.map(item => [item.id, item.name])) +
-      `<div class="form-row">${input('reference', 'Drawing no.', '', 'text', 'required placeholder="STR-S04"')}${input('revision', 'Revision', '', 'text', 'required')}</div>` + input('title', 'Title', '', 'text', 'required') + input('url', 'Document link (optional)', '', 'url');
-    const first = project.packages.find(item => store.packageProgress(project, item) < 100) || project.packages[0];
-    const drawings = project.drawings.filter(drawing => drawing.packageId === first?.id && drawing.approved);
-    const logFields = select('packageId', 'Milestone', project.packages.map(item => [item.id, `${item.name} (${item.unit})`]), first?.id) +
-      `<div class="form-row three">${input('date', 'Date', today(), 'date', 'required')}${input('quantity', 'Quantity completed', '', 'number', 'min="0" step="0.01" required')}${input('labour', 'Labour on site', '', 'number', 'min="0" step="1"')}</div>` +
-      `<div class="form-row">${select('weather', 'Weather', ['Sunny', 'Cloudy', 'Rain in the afternoon', 'Heavy rain', 'Storm / work stopped'])}${select('drawingId', 'Approved drawing', drawings.map(drawing => [drawing.id, drawing.reference + ' · Rev ' + drawing.revision]), '', 'No drawing reference')}</div>` +
+    const first = editing || project.packages.find(item => store.packageProgress(project, item) < 100) || project.packages[0];
+    const logFields = (editing ? `<input type="hidden" name="packageId" value="${escape(editing.id)}">` : select('packageId', 'Milestone', project.packages.map(item => [item.id, item.name]), first?.id)) +
+      `<div class="form-row">${input('date', 'Date', today(), 'date', `required max="${today()}"`)}${input('progress', 'Percent complete', '', 'number', 'min="0" max="100" step="1" required')}</div>` +
       textarea('notes', 'Work done today') + textarea('blocker', 'Blocker / clarification needed (optional)', '', false);
-    const logs = project.logs.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12).map(log => {
+    const logs = project.logs.filter(log => !editing || log.packageId === editing.id).reverse().sort((a, b) => b.date.localeCompare(a.date)).slice(0, editing ? undefined : 12).map(log => {
       const item = project.packages.find(pkg => pkg.id === log.packageId);
       const rfi = project.rfis.find(record => record.logId === log.id);
       return `<article class="record">
-        <div class="section-heading"><h3>${escape(item?.name)} · ${log.quantity} ${escape(item?.unit)}</h3><span class="muted">${day(log.date)}</span></div>
+        <div class="section-heading"><h3>${escape(item?.name)} · ${log.progress ?? 0}%</h3><span class="muted">${day(log.date)}</span></div>
         <p>${escape(log.notes)}</p>
-        <p class="status-line">${log.labour ? log.labour + ' workers · ' : ''}${escape(log.weather || '')}${log.drawingReference ? ' · ' + escape(log.drawingReference) : ''}</p>
         ${log.blocker ? `<div class="callout"><strong>Blocker:</strong> ${escape(log.blocker)}</div>${rfi ? '<span class="status-line">RFI raised</span>' : button('Raise RFI', 'rfi', log.id, onSite, project.id)}` : ''}
       </article>`;
     }).join('');
@@ -180,19 +168,19 @@
         <p class="status-line">Raised ${day(rfi.at)} · ${escape(rfi.drawingReference || 'No drawing reference')}</p>
         ${rfi.response ? callout('Design response', rfi.response) : form('rfi-response', textarea('response', 'Architect / engineer response'), 'Record response', can('decide') && project.status === 'Construction', project.id, rfi.id)}
       </article>`).join('');
+    if (editing) return stack(
+      card(editing.name, definitionList([['Weight', editing.weight || 1], ['Start', day(editing.start)], ['Completion', day(editing.end)], ['Progress', `${store.packageProgress(project, editing)}%`]]) + `<div class="actions">${link('All milestones', projectUrl(project.id, 'construction'))}</div>`),
+      card('Update history', logs || '<p class="empty">No updates recorded.</p>'),
+      onSite ? card('Record progress', form('site-log', logFields, 'Save update', true, project.id)) : '',
+      planning ? card('Edit milestone', form('edit-package', packageFields(editing), 'Save milestone', true, project.id, editing.id) + `<div class="actions">${button('Delete milestone', 'delete-package', editing.id, true, project.id)}</div>`) : ''
+    );
     return stack(
-      card('Construction milestones', milestoneTable(project, planning), 'Delayed milestones have passed their planned completion date without reaching 100%.'),
-      editing ? card('Edit milestone: ' + editing.name, form('edit-package', packageFields(editing, locked), 'Save milestone', true, project.id, editing.id) + `<div class="actions">${link('Close editor', projectUrl(project.id, 'construction'))}</div>`,
-        locked ? 'This milestone is complete, so its planned quantity is locked.' : 'Changing the planned quantity does not rescale the site logs; the percent is recalculated from them.') : '',
+      card('Construction milestones', milestoneTable(project), 'Delayed milestones have passed their planned completion date without reaching 100%.'),
       columns(
         card('Daily site log', project.status === 'Construction' ? form('site-log', logFields, 'Save site log', onSite && project.packages.length > 0, project.id) : `<p class="status-line">Site logs are recorded during the Construction stage.</p>`),
         stack(card('Recent site records', logs || '<p class="empty">No site activity recorded.</p>'), card('Requests for information', rfis || '<p class="empty">No RFIs. Raise one from a site log blocker.</p>'))
       ),
-      columns(
-        card('Plan milestone', form('package', packageFields(), 'Add milestone', planning, project.id), 'Milestones drive construction progress and construction-linked installments.'),
-        card('Register drawing', form('drawing', drawingFields, 'Register revision', planning && project.packages.length > 0, project.id), 'Approving a revision supersedes the previous approved revision.')
-      ),
-      card('Drawing register', table(['Drawing', 'Rev', 'Milestone', 'Status', ''], drawingRows))
+      card('Plan milestone', form('package', packageFields(), 'Add milestone', planning, project.id), 'Milestones drive construction progress and construction-linked installments.')
     );
   }
 
@@ -268,7 +256,6 @@
     package: async (data, pid) => {await store.addPackage(pid, data);},
     // Saves the corrections to one milestone.
     'edit-package': async (data, pid, id) => {await store.editPackage(pid, id, data);},
-    drawing: async (data, pid) => {await store.addDrawing(pid, data);},
     'site-log': async (data, pid) => {await store.addLog(pid, data);},
     'rfi-response': async (data, pid, id) => {await store.respondRfi(pid, id, data.response);},
     change: async (data, pid) => {await store.addChange(pid, data);},
@@ -279,8 +266,13 @@
   });
 
   Object.assign(CF.actions, {
+    // Deletes the selected milestone and returns to the construction list.
+    'confirm-delete-package': async (pid, id) => {
+      await store.deletePackage(pid, id);
+      navigate(projectUrl(pid, 'construction'));
+      return STOP;
+    },
     'confirm-advance': async pid => {await store.advance(pid);},
-    'approve-drawing': async (pid, id) => {await store.approveDrawing(pid, id);},
     rfi: async (pid, id) => {await store.raiseRfi(pid, id);},
     'approve-change': async (pid, id) => {await store.decideChange(pid, id, 'Approved');},
     'reject-change': async (pid, id) => {await store.decideChange(pid, id, 'Rejected');},

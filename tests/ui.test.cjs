@@ -140,6 +140,14 @@ async function boot(route, storage = memoryStorage(), {fail = () => 0, local = m
       for (const handler of listeners.submit || []) handler({target, preventDefault() {}});
       await settle();
     },
+    // Clicks the confirmation button with the action wired by the dialog.
+    async confirm() {
+      const target = element('confirmation-action');
+      target.id = 'confirmation-action';
+      target.closest = () => target;
+      for (const handler of listeners.click || []) handler({target});
+      await settle();
+    },
     click(target) {
       for (const handler of listeners.click || []) handler({target});
     },
@@ -246,12 +254,26 @@ assert.deepEqual(Object.keys(labels), ['1A', '1B', '2A', '2B']);
 await units.submit('allocate', {['unit_' + labels['1A']]: 'on', ['unit_' + labels['1B']]: 'on'}, createdId);
 await units.submit('pricing', {ratePerSft: '12000', parkingPrice: '700000', utilityCharge: '150000'}, createdId);
 assert.match((await boot('projects/workspace.html?project=' + createdId + '&unit=' + labels['2A'] + '#units', storage)).html(), /Book this flat/);
-await (await boot('projects/workspace.html?project=' + createdId + '#construction', storage)).submit('package', {name: 'Structure', quantity: '2', unit: 'slabs', start: today, end: ConstructFlow.addDays(today, 200)}, createdId);
+await (await boot('projects/workspace.html?project=' + createdId + '#construction', storage)).submit('package', {name: 'Structure', weight: '2', start: today, end: ConstructFlow.addDays(today, 200)}, createdId);
 const planned = store().project(createdId).packages[0];
 const editor = await boot('projects/workspace.html?project=' + createdId + '&milestone=' + planned.id + '#construction', storage);
 assert.match(editor.html(), /data-form="edit-package"/);
-await editor.submit('edit-package', {name: 'Structure', quantity: '3', unit: 'floors', start: today, end: ConstructFlow.addDays(today, 200)}, createdId, planned.id);
-assert.equal(store().project(createdId).packages[0].unit, 'floors');
+assert.match(editor.html(), /Update history/);
+assert.match(editor.html(), /<h2>Structure<\/h2>/);
+const readonlyMilestone = await boot('projects/workspace.html?project=' + createdId + '&milestone=' + planned.id + '&role=viewer#construction', storage);
+assert.match(readonlyMilestone.html(), /Update history/);
+assert.doesNotMatch(readonlyMilestone.html(), /data-form=/);
+await editor.submit('edit-package', {name: 'Structure', weight: '3', start: today, end: ConstructFlow.addDays(today, 200)}, createdId, planned.id);
+assert.equal(store().project(createdId).packages[0].weight, 3);
+await editor.submit('package', {name: 'Temporary', weight: '1', start: today, end: today}, createdId);
+const temporary = store().project(createdId).packages.find(item => item.name === 'Temporary');
+const deletion = await boot('projects/workspace.html?project=' + createdId + '&milestone=' + temporary.id + '#construction', storage);
+assert.match(deletion.html(), /data-action="delete-package"/);
+await deletion.action('delete-package', createdId, temporary.id);
+assert.ok(store().project(createdId).packages.some(item => item.id === temporary.id));
+await deletion.confirm();
+assert.ok(!new URL(deletion.href()).searchParams.has('milestone'));
+assert.ok(!store().project(createdId).packages.some(item => item.id === temporary.id));
 
 const people = (await boot('customers/index.html', storage));
 await people.submit('customer', {name: 'New Buyer', phone: '01733000000', nid: '1990111222', email: '', address: 'Gulshan'});
@@ -298,6 +320,7 @@ for (const project of ['sample-lakeview', 'sample-seabreeze', 'sample-greenhaven
 }
 const pmForms = forms(await tabsOf('sample-lakeview', 'pm'));
 assert.ok(pmForms.has('site-log') && pmForms.has('material-request'));
+assert.doesNotMatch(await tabsOf('sample-lakeview', 'pm'), /Drawing register|Register drawing|name="(?:labour|weather|drawingId)"/);
 assert.ok(!pmForms.has('booking') && !pmForms.has('receipt') && !pmForms.has('pricing') && !pmForms.has('rfi-response'));
 const salesForms = forms(await tabsOf('sample-lakeview', 'sales'));
 assert.ok(salesForms.has('booking') && salesForms.has('pricing'));

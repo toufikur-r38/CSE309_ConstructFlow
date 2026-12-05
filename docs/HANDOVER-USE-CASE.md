@@ -20,14 +20,16 @@ Every project moves through five stages. A stage can only be completed when its 
 |---|---|---|
 | Land & JV | Record landowners (NID, mobile) and the JV agreement: mouza, dag/khatian, katha, share ratio, signing money, monthly rent, deed no. | Landowner, registered deed, share ratio |
 | Approvals & sales launch | Submit permits to RAJUK/CDA/KDA/RDA and record decisions. Define floors and flat types to generate flats. Allocate the landowner's flats and set the price list. Plan construction milestones. Sales open once all four permits are approved. | Land use clearance, building plan, fire NOC, environmental clearance; flats; landowner share within 5%; prices; milestones |
-| Construction | Daily site logs (quantity, labour, weather, blocker), RFIs, drawings, material requests → purchase orders → deliveries, expenses, budget revisions. | All milestones 100%, orders closed, RFIs answered, no pending revisions, occupancy certificate |
+| Construction | Cumulative percent updates, RFIs, material requests → purchase orders → deliveries, expenses, budget revisions. | All milestones 100%, orders closed, RFIs answered, no pending revisions, occupancy certificate |
 | Flat handover | Hand over each sold and landowner flat with a possession letter. Fix defects and form the owners' association. | Every sold/landowner flat handed over, defects resolved, association formed |
 | Closed | Read-only final summary. | — |
 
 ## Sales and collections
 
 - **Booking:** choose an available developer flat and a customer. Price = size × rate + parking + utility charge − discount (max 25%).
-- **Payment plan:** booking money, then a down payment due in 30 days, then either monthly installments or construction-linked installments. Construction-linked installments are split across the remaining milestones and fall due 15 days after each one completes.
+- **Construction tracking:** Milestones have a name, weight and dates within the project schedule. Open a milestone by selecting its name. During Approval or Construction, the Managing Director and Project Manager can plan, edit or delete milestones. Updates, material requests or linked sale installments block deletion.
+- **Progress updates:** In Construction, record the date, total percent complete, work done and any blocker. An update cannot be dated in the future. Add a new update on or after the previous update to correct a percent. Building progress is weighted by milestone size. Only the Managing Director can reopen a milestone at 100%. The drawing register, labour and weather are hidden in Construction and their historical data is retained.
+- **Payment plan:** booking money, then a down payment due in 30 days, then either monthly installments or construction-linked installments. Construction-linked installments are split across the remaining milestones and fall due 15 days after the milestone reaches 100% and stays there. Reopening clears its due date until it reaches 100% again.
 - **Money receipts:** auto-numbered (MR-0001). Each payment is applied to the oldest unpaid installment first. A payment cannot exceed the balance, and cheque or bank payments need a reference.
 - **Agreement:** can only be signed after the booking money and down payment are received.
 - **Cancellation (MD only):** refund = paid − deduction %. The flat returns to stock, and the deduction counts as forfeited income.

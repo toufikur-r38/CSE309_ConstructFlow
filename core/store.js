@@ -133,28 +133,32 @@
 
   /* Calculations shared by the store, the sample builder, and the pages. */
 
-  function packageDone(project, item) {
-    return sum(project.logs.filter(log => log.packageId === item.id), log => log.quantity);
+  // Returns a milestone's updates in date order, preserving insertion order on the same day.
+  function packageLogs(project, item) {
+    return project.logs.filter(log => log.packageId === item.id).sort((a, b) => a.date.localeCompare(b.date));
   }
 
+  // Returns the latest reported cumulative percent.
   function packageProgress(project, item) {
-    return Math.min(100, packageDone(project, item) / item.quantity * 100);
+    return packageLogs(project, item).at(-1)?.progress ?? 0;
   }
 
+  // Finds the date the current uninterrupted run at 100% began.
   function packageCompletedOn(project, item) {
-    let completed = 0;
-    for (const log of project.logs.filter(entry => entry.packageId === item.id).sort((a, b) => a.date.localeCompare(b.date))) {
-      completed = round(completed + log.quantity);
-      if (completed >= item.quantity) return log.date;
+    let completed = null;
+    for (const log of packageLogs(project, item)) {
+      completed = log.progress === 100 ? completed ?? log.date : null;
     }
-    return null;
+    return completed;
   }
 
+  // Calculates weighted construction progress and project totals.
   function summary(records, project) {
     const approvedChanges = sum(project.changes.filter(change => change.status === 'Approved'), change => change.amount);
     const budget = round(project.costBudget + approvedChanges);
     const spending = total(records.costs.filter(cost => cost.projectId === project.id && !cost.voidedAt));
-    const progress = project.packages.length ? Math.round(project.packages.reduce((value, item) => value + packageProgress(project, item), 0) / project.packages.length) : 0;
+    const weight = sum(project.packages, item => item.weight || 1);
+    const progress = weight ? Math.round(sum(project.packages, item => packageProgress(project, item) * (item.weight || 1)) / weight) : 0;
     const developerUnits = project.units.filter(unit => unit.owner === 'Developer');
     return {
       approvedChanges, budget, spending, remaining: round(budget - spending), progress,
@@ -364,7 +368,7 @@
       const start = date(input.start, 'Milestone start');
       const end = date(input.end, 'Milestone completion');
       if (start < project.start || end > project.end || end < start) throw new Error('Milestone dates must be within the project dates.');
-      return {name: text(input.name, 'Milestone name'), quantity: number(input.quantity, 'Planned quantity', 0.01), unit: text(input.unit, 'Unit'), start, end};
+      return {name: text(input.name, 'Milestone name'), weight: number(input.weight ?? 1, 'Weight', 1, 100), start, end};
     }
 
     function saleOf(next, project, saleId) {
@@ -613,18 +617,29 @@
         }, 'site');
       },
 
-      // editPackage(): corrects a milestone without contradicting its site logs or payment due dates.
+      // Updates milestone details and linked installment labels.
       editPackage(projectId, packageId, input) {
         return write('Milestone updated', projectId, input.name, (next, project) => {
           stage(project, SITE_STAGES);
           const item = find(project.packages, packageId, 'Milestone');
           const details = milestoneDetails(project, input);
-          if (packageProgress(project, item) >= 100 && details.quantity !== item.quantity) throw new Error('The planned quantity of a completed milestone cannot change, because payment due dates depend on it.');
-          const done = round(packageDone(project, item));
-          if (details.quantity < done) throw new Error(`The planned quantity cannot be below the ${done} already recorded in site logs.`);
           Object.assign(item, details);
           // Installment labels carry the milestone name, so a rename updates them too.
           next.sales.flatMap(sale => sale.plan).filter(part => part.milestoneId === item.id).forEach(part => {part.label = 'On completion: ' + item.name;});
+          return item;
+        }, 'site');
+      },
+
+      // Deletes an unused milestone and its associated drawings.
+      deletePackage(projectId, packageId) {
+        return write('Milestone deleted', projectId, 'Unused milestone removed', (next, project) => {
+          stage(project, SITE_STAGES);
+          const item = find(project.packages, packageId, 'Milestone');
+          if (project.logs.some(log => log.packageId === item.id)) throw new Error('This milestone has site updates.');
+          if (project.requests.some(request => request.packageId === item.id)) throw new Error('This milestone has material requests.');
+          if (next.sales.some(sale => sale.plan.some(part => part.milestoneId === item.id))) throw new Error('This milestone has linked sale installments.');
+          project.drawings = project.drawings.filter(drawing => drawing.packageId !== item.id);
+          project.packages = project.packages.filter(milestone => milestone.id !== item.id);
           return item;
         }, 'site');
       },
@@ -657,16 +672,21 @@
         }, 'decide');
       },
 
+      // Records a dated cumulative percent and optional site details.
       addLog(projectId, input) {
         return write('Site log recorded', projectId, 'Progress recorded against milestone', (next, project) => {
           stage(project, ['Construction']);
           const item = find(project.packages, input.packageId, 'Milestone');
-          const quantity = number(input.quantity, 'Completed quantity', 0);
-          if (round(packageDone(project, item) + quantity) > item.quantity) throw new Error('Completed quantity exceeds the remaining milestone scope.');
+          const progress = whole(text(input.progress, 'Percent complete'), 'Percent complete', 0, 100);
+          const logDate = date(input.date, 'Log date');
+          if (logDate > dhakaDay()) throw new Error('An update cannot be dated in the future.');
+          const latest = packageLogs(project, item).at(-1);
+          if (latest && logDate < latest.date) throw new Error('An update cannot be dated before the previous update.');
+          if (latest?.progress === 100 && progress < 100 && !permissions.decide.includes(role)) throw new Error('Only the Managing Director can reopen a completed milestone.');
           const drawing = input.drawingId ? find(project.drawings, input.drawingId, 'Drawing') : null;
           if (drawing && (drawing.packageId !== item.id || !drawing.approved)) throw new Error('Select an approved drawing for this milestone.');
           const log = {
-            id: id('log'), packageId: item.id, quantity, date: date(input.date, 'Log date'), notes: text(input.notes, 'Progress notes'),
+            id: id('log'), packageId: item.id, progress, date: logDate, notes: text(input.notes, 'Progress notes'),
             labour: whole(input.labour || 0, 'Labour count', 0, 5000), weather: text(input.weather, 'Weather', false),
             blocker: text(input.blocker, 'Blocker', false), drawingId: drawing?.id || '',
             drawingReference: drawing ? drawing.reference + ' · Rev ' + drawing.revision : '', at: timestamp()
@@ -883,6 +903,7 @@
       return sale.id;
     }
 
+    // Builds a sample project with weighted milestones.
     function setup(input, owners, jv, permits, building, landownerFlats, pricing, milestones) {
       const pid = s.addProject(input).id;
       owners.forEach(owner => s.addLandowner(pid, owner));
@@ -897,11 +918,12 @@
       s.defineBuilding(pid, building);
       if (landownerFlats) s.allocateLandowner(pid, landownerFlats.map(label => unitId(pid, label)));
       if (pricing) s.setPricing(pid, pricing);
-      return {pid, milestones: (milestones || []).map(([name, quantity, unit, start, end]) => s.addPackage(pid, {name, quantity, unit, start: day(start), end: day(end)}).id)};
+      return {pid, milestones: (milestones || []).map(([name, start, end], index) => s.addPackage(pid, {name, weight: [20, 50, 25, 5][index] ?? 1, start: day(start), end: day(end)}).id)};
     }
 
-    const log = (pid, packageId, quantity, offset, notes, labour = 40, weather = 'Sunny', blocker = '') =>
-      s.addLog(pid, {packageId, quantity, date: day(offset), notes, labour, weather, blocker});
+    // Records a cumulative update for a sample milestone.
+    const log = (pid, packageId, progress, offset, notes, labour = 40, weather = 'Sunny', blocker = '') =>
+      s.addLog(pid, {packageId, progress, date: day(offset), notes, labour, weather, blocker});
 
     const customers = [
       ['Tanvir Ahmed', '01711000101', '1990123456', 'House 12, Road 5, Mohammadpur, Dhaka'],
@@ -937,9 +959,9 @@
       {storeys: 9, basements: 0, parkingSlots: 16, types: [{code: 'A', sizeSft: 1650, beds: 3}, {code: 'B', sizeSft: 1450, beds: 3}]},
       ['2A', '2B', '3B', '4A', '4B', '5B', '6A'],
       {ratePerSft: 14000, parkingPrice: 1500000, utilityCharge: 350000},
-      [['Piling & foundation', 120, 'piles', -300, -240], ['Ground floor slab', 1, 'slab', -240, -210], ['1st–3rd floor slabs', 3, 'slabs', -210, -140],
-        ['4th–6th floor slabs', 3, 'slabs', -140, -60], ['7th–9th floor slabs & roof', 4, 'slabs', -60, 20], ['Brickwork & plaster', 100, '%', -30, 140],
-        ['Tiles, doors & fittings', 100, '%', 100, 250], ['Lift, generator & utility connections', 1, 'lot', 220, 290]]
+      [['Piling & foundation', -300, -240], ['Ground floor slab', -240, -210], ['1st–3rd floor slabs', -210, -140],
+        ['4th–6th floor slabs', -140, -60], ['7th–9th floor slabs & roof', -60, 20], ['Brickwork & plaster', -30, 140],
+        ['Tiles, doors & fittings', 100, 250], ['Lift, generator & utility connections', 220, 290]]
     );
     const [piling, ground, slabs13, slabs46, slabs79, brickwork] = lake.milestones;
     const L = lake.pid;
@@ -953,26 +975,26 @@
     const sale3A = sell(L, '3A', shafiq, -295, {type: 'milestone', booking: 500000, down: 3500000, parking: 1});
     [sale1A, sale1B, sale3A].forEach((saleId, index) => s.signAgreement(L, saleId, {date: day(-290 + index * 5)}));
     s.advance(L);
-    log(L, piling, 60, -270, 'Bored piling completed on grid A–C. Integrity tests passed.', 55);
-    log(L, piling, 60, -245, 'Remaining piles and pile caps cast. Curing in progress.', 60);
-    log(L, ground, 1, -215, 'Ground floor slab cast (M25). Cube samples sent to BUET lab.', 70);
+    log(L, piling, 50, -270, 'Bored piling completed on grid A–C. Integrity tests passed.', 55);
+    log(L, piling, 100, -245, 'Remaining piles and pile caps cast. Curing in progress.', 60);
+    log(L, ground, 100, -215, 'Ground floor slab cast (M25). Cube samples sent to BUET lab.', 70);
     const sale5A = sell(L, '5A', nasrin, -200, {type: 'monthly', booking: 500000, down: 3000000, count: 24, first: -170});
     const sale8B = sell(L, '8B', kamal, -200, {type: 'monthly', booking: 500000, down: 2000000, count: 24, first: -170});
     const sale6B = sell(L, '6B', rafiq, -180, {type: 'milestone', booking: 500000, down: 4000000});
     [sale5A, sale8B, sale6B].forEach(saleId => s.signAgreement(L, saleId, {date: day(-150)}));
-    log(L, slabs13, 1, -190, '1st floor slab cast.', 65, 'Rain in the afternoon');
-    log(L, slabs13, 1, -165, '2nd floor slab cast.', 65);
-    log(L, slabs13, 1, -145, '3rd floor slab cast.', 62);
+    log(L, slabs13, 33, -190, '1st floor slab cast.', 65, 'Rain in the afternoon');
+    log(L, slabs13, 66, -165, '2nd floor slab cast.', 65);
+    log(L, slabs13, 100, -145, '3rd floor slab cast.', 62);
     const sale7A = sell(L, '7A', mehedi, -150, {type: 'monthly', booking: 500000, down: 3000000, count: 30, first: -120});
     const sale7B = sell(L, '7B', sabrina, -100, {type: 'monthly', booking: 500000, down: 2500000, count: 24, first: -70, discount: 200000});
     [sale7A, sale7B].forEach(saleId => s.signAgreement(L, saleId, {date: day(-60)}));
-    log(L, slabs46, 1, -120, '4th floor slab cast.', 60);
-    log(L, slabs46, 1, -90, '5th floor slab cast after two rain days.', 58, 'Heavy rain');
-    log(L, slabs46, 1, -62, '6th floor slab cast.', 60);
+    log(L, slabs46, 33, -120, '4th floor slab cast.', 60);
+    log(L, slabs46, 66, -90, '5th floor slab cast after two rain days.', 58, 'Heavy rain');
+    log(L, slabs46, 100, -62, '6th floor slab cast.', 60);
     const sale8A = sell(L, '8A', imran, -60, {type: 'milestone', booking: 500000, down: 4000000});
     s.signAgreement(L, sale8A, {date: day(-25)});
     s.cancelSale(L, sale8B, {deductionPct: 10, date: day(-90), reason: 'Buyer withdrew because of a job transfer abroad.'});
-    log(L, slabs79, 1, -25, '7th floor slab cast.', 64);
+    log(L, slabs79, 33, -25, '7th floor slab cast.', 64);
     const blocked = log(L, brickwork, 15, -5, 'Brickwork on 1st–3rd floors. 1st class bricks from Savar kiln.', 48, 'Sunny', 'Kitchen wall position on the revised plan conflicts with the gas riser.');
     s.raiseRfi(L, blocked.id);
     const sale9A = sell(L, '9A', jannat, -6, {type: 'monthly', booking: 500000, down: 3000000, count: 24, first: 25});
@@ -997,7 +1019,7 @@
       {storeys: 6, basements: 0, parkingSlots: 8, types: [{code: 'A', sizeSft: 1300, beds: 3}, {code: 'B', sizeSft: 1100, beds: 2}]},
       ['1A', '1B', '2A', '2B', '3A', '3B'],
       {ratePerSft: 9500, parkingPrice: 800000, utilityCharge: 250000},
-      [['Piling & foundation', 1, 'lot', -800, -700], ['Superstructure (6 floors)', 6, 'slabs', -700, -420], ['Brickwork, plaster & finishing', 100, '%', -420, -120], ['Lift, generator & utility connections', 1, 'lot', -150, -60]]
+      [['Piling & foundation', -800, -700], ['Superstructure (6 floors)', -700, -420], ['Brickwork, plaster & finishing', -420, -120], ['Lift, generator & utility connections', -150, -60]]
     );
     const S = sea.pid;
     const seaBuyers = [['4A', ayesha], ['4B', zahid], ['5A', mosharraf], ['5B', shirin], ['6A', habib], ['6B', rubina]];
@@ -1007,7 +1029,7 @@
       return saleId;
     });
     s.advance(S);
-    sea.milestones.forEach((packageId, index) => log(S, packageId, [1, 6, 100, 1][index], [-700, -420, -120, -60][index], ['Foundation complete.', 'Roof slab cast; superstructure complete.', 'Finishing complete on all floors.', 'Lift commissioned; Karnaphuli Gas and PDB connections live.'][index], 45));
+    sea.milestones.forEach((packageId, index) => log(S, packageId, 100, [-700, -420, -120, -60][index], ['Foundation complete.', 'Roof slab cast; superstructure complete.', 'Finishing complete on all floors.', 'Lift commissioned; Karnaphuli Gas and PDB connections live.'][index], 45));
     seaSales.forEach((saleId, index) => pay(saleId, index === 4 ? -300 : 0));
     s.saveCost({projectId: S, date: day(-80), category: 'Utilities & services', description: 'Lift installation (6-stop, 8 person)', quantity: 1, rate: 2800000});
     s.recordOccupancy(S, {certificateNo: 'CDA/OC/2026/211', date: day(-30)});
@@ -1027,7 +1049,7 @@
       {storeys: 5, basements: 0, parkingSlots: 6, types: [{code: 'A', sizeSft: 1100, beds: 3}, {code: 'B', sizeSft: 950, beds: 2}]},
       ['1A', '1B', '2A', '2B', '3B'],
       {ratePerSft: 8500, parkingPrice: 600000, utilityCharge: 200000},
-      [['Foundation', 1, 'lot', -1200, -1100], ['Superstructure (5 floors)', 5, 'slabs', -1100, -800], ['Finishing & utilities', 100, '%', -800, -300]]
+      [['Foundation', -1200, -1100], ['Superstructure (5 floors)', -1100, -800], ['Finishing & utilities', -800, -300]]
     );
     const H = shapla.pid;
     const shaplaSales = [['3A', kalam], ['4A', selina], ['4B', mizan], ['5A', tahmina], ['5B', golam]].map(([label, customer], index) => {
@@ -1036,7 +1058,7 @@
       return saleId;
     });
     s.advance(H);
-    shapla.milestones.forEach((packageId, index) => log(H, packageId, [1, 5, 100][index], [-1100, -800, -310][index], ['Foundation complete.', 'Roof slab cast.', 'Finishing and DESCO/Titas/WASA connections complete.'][index], 35));
+    shapla.milestones.forEach((packageId, index) => log(H, packageId, 100, [-1100, -800, -310][index], ['Foundation complete.', 'Roof slab cast.', 'Finishing and DESCO/Titas/WASA connections complete.'][index], 35));
     shaplaSales.forEach(saleId => pay(saleId, 0));
     s.saveCost({projectId: H, date: day(-900), category: 'Rod & steel', description: 'Rod 500W, full structure', quantity: 95, rate: 88000});
     s.saveCost({projectId: H, date: day(-700), category: 'Labour', description: 'Civil contractor final bill', quantity: 1, rate: 14500000});

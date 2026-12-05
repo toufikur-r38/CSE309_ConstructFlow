@@ -15,6 +15,7 @@ document.addEventListener('DOMContentLoaded', () => {
   };
   // Actions that ask "Are you sure?" first: [question, action to run after confirming].
   const confirmations = {
+    'delete-package': ['Delete this milestone and its drawings?', 'confirm-delete-package'],
     'void-cost': ['Void this expense? It remains in the activity history.', 'confirm-void'],
     'cancel-order': ['Cancel this purchase order without receiving it?', 'confirm-cancel-order'],
     advance: ['Move this project to the next stage? Records from the current stage will be locked.', 'confirm-advance']
@@ -258,17 +259,6 @@ document.addEventListener('DOMContentLoaded', () => {
     const confirmed = target.id === 'confirmation-action';
     document.getElementById('confirmation').close();
     run(handler, [pid, recordId], {trigger: confirmed ? opener : target, fallback: 'Record updated.'});
-  });
-
-  // Dropdown changes: the drawing list that follows the chosen milestone.
-  document.addEventListener('change', event => {
-    const target = event.target;
-    const siteForm = target.closest?.('[data-form="site-log"]');
-    if (siteForm && target.name === 'packageId') {
-      const project = store.project(siteForm.dataset.project);
-      const drawings = project.drawings.filter(item => item.packageId === target.value && item.approved);
-      siteForm.elements.drawingId.innerHTML = '<option value="">No drawing reference</option>' + drawings.map(drawing => `<option value="${escape(drawing.id)}">${escape(drawing.reference)} · Rev ${escape(drawing.revision)}</option>`).join('');
-    }
   });
 
   // Typing in the expense form updates its live total.

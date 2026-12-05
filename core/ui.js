@@ -27,6 +27,7 @@
   const can = permission => C.permissions[permission].includes(user.role);
 
   const actionPermission = {
+    'delete-package': 'site', 'confirm-delete-package': 'site',
     advance: 'project', 'approve-drawing': 'decide', rfi: 'site', 'approve-change': 'decide', 'reject-change': 'decide',
     'cancel-request': 'procurement', 'receive-order': 'procurement', 'cancel-order': 'decide', 'resolve-punch': 'site',
     'void-cost': 'decide'
@@ -283,14 +284,12 @@
     });
   }
 
-  // milestoneTable(): progress per milestone, with an Edit link on each row when editable.
-  function milestoneTable(project, editable = false) {
-    return table(['Milestone', 'Schedule', 'Completed', 'Progress', 'Status', ...(editable ? [''] : [])], project.packages.map(item => [
-      escape(item.name), `${day(item.start)}<small>to ${day(item.end)}</small>`,
-      `${C.round(project.logs.filter(log => log.packageId === item.id).reduce((value, log) => value + log.quantity, 0))} / ${item.quantity} ${escape(item.unit)}`,
+  // Lists milestones and links each name to its construction detail view.
+  function milestoneTable(project) {
+    return table(['Milestone', 'Schedule', 'Weight', 'Progress', 'Status'], project.packages.map(item => [
+      `<a href="${escape(projectUrl(project.id, 'construction', {milestone: item.id}))}">${escape(item.name)}</a>`, `${day(item.start)}<small>to ${day(item.end)}</small>`, item.weight || 1,
       `${Math.round(store.packageProgress(project, item))}%<progress max="100" value="${Math.round(store.packageProgress(project, item))}" aria-label="${escape(item.name)} progress"></progress>`,
-      badge(milestoneState(project, item)),
-      ...(editable ? [link('Edit', projectUrl(project.id, 'construction', {milestone: item.id}))] : [])
+      badge(milestoneState(project, item))
     ]), 'No construction milestones planned yet.');
   }
 
