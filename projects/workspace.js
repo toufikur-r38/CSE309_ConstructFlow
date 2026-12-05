@@ -140,12 +140,16 @@
     );
   }
 
+  // constructionTab(): milestones, site logs, RFIs and drawings; ?milestone= opens that milestone for editing.
   function constructionTab(project) {
     const planning = can('site') && SITE_STAGES.includes(project.status);
     const onSite = can('site') && project.status === 'Construction';
-    const packageFields = input('name', 'Milestone', '', 'text', 'required placeholder="e.g. 4th–6th floor slabs"') +
-      `<div class="form-row">${input('quantity', 'Planned quantity', '', 'number', 'min="0.01" step="0.01" required')}${input('unit', 'Unit', '', 'text', 'required placeholder="slabs, piles, %, lot"')}</div>` +
-      `<div class="form-row">${input('start', 'Start', project.start, 'date', `required min="${project.start}" max="${project.end}"`)}${input('end', 'Completion', project.end, 'date', `required min="${project.start}" max="${project.end}"`)}</div>`;
+    const editing = planning && project.packages.find(item => item.id === params.get('milestone'));
+    const locked = editing && store.packageProgress(project, editing) >= 100;
+    // packageFields(): the milestone inputs, empty for a new one or filled in for an edit.
+    const packageFields = (item, fixed) => input('name', 'Milestone', item?.name, 'text', 'required placeholder="e.g. 4th–6th floor slabs"') +
+      `<div class="form-row">${input('quantity', 'Planned quantity', item?.quantity, 'number', 'min="0.01" step="0.01" required' + (fixed ? ' readonly' : ''))}${input('unit', 'Unit', item?.unit, 'text', 'required placeholder="slabs, piles, %, lot"')}</div>` +
+      `<div class="form-row">${input('start', 'Start', item?.start || project.start, 'date', `required min="${project.start}" max="${project.end}"`)}${input('end', 'Completion', item?.end || project.end, 'date', `required min="${project.start}" max="${project.end}"`)}</div>`;
     const drawingRows = project.drawings.map(drawing => [
       `${escape(drawing.reference)}<small>${escape(drawing.title)}</small>`, escape(drawing.revision), escape(project.packages.find(item => item.id === drawing.packageId)?.name),
       badge(drawing.approved ? 'Approved' : drawing.superseded ? 'Superseded' : 'Pending'),
@@ -177,13 +181,15 @@
         ${rfi.response ? callout('Design response', rfi.response) : form('rfi-response', textarea('response', 'Architect / engineer response'), 'Record response', can('decide') && project.status === 'Construction', project.id, rfi.id)}
       </article>`).join('');
     return stack(
-      card('Construction milestones', milestoneTable(project), 'Delayed milestones have passed their planned completion date without reaching 100%.'),
+      card('Construction milestones', milestoneTable(project, planning), 'Delayed milestones have passed their planned completion date without reaching 100%.'),
+      editing ? card('Edit milestone: ' + editing.name, form('edit-package', packageFields(editing, locked), 'Save milestone', true, project.id, editing.id) + `<div class="actions">${link('Close editor', projectUrl(project.id, 'construction'))}</div>`,
+        locked ? 'This milestone is complete, so its planned quantity is locked.' : 'Changing the planned quantity does not rescale the site logs; the percent is recalculated from them.') : '',
       columns(
         card('Daily site log', project.status === 'Construction' ? form('site-log', logFields, 'Save site log', onSite && project.packages.length > 0, project.id) : `<p class="status-line">Site logs are recorded during the Construction stage.</p>`),
         stack(card('Recent site records', logs || '<p class="empty">No site activity recorded.</p>'), card('Requests for information', rfis || '<p class="empty">No RFIs. Raise one from a site log blocker.</p>'))
       ),
       columns(
-        card('Plan milestone', form('package', packageFields, 'Add milestone', planning, project.id), 'Milestones drive construction progress and construction-linked installments.'),
+        card('Plan milestone', form('package', packageFields(), 'Add milestone', planning, project.id), 'Milestones drive construction progress and construction-linked installments.'),
         card('Register drawing', form('drawing', drawingFields, 'Register revision', planning && project.packages.length > 0, project.id), 'Approving a revision supersedes the previous approved revision.')
       ),
       card('Drawing register', table(['Drawing', 'Rev', 'Milestone', 'Status', ''], drawingRows))
@@ -260,6 +266,8 @@
     allocate: async (data, pid) => {await store.allocateLandowner(pid, Object.keys(data).filter(key => key.startsWith('unit_')).map(key => key.slice(5)));},
     pricing: async (data, pid) => {await store.setPricing(pid, data);},
     package: async (data, pid) => {await store.addPackage(pid, data);},
+    // Saves the corrections to one milestone.
+    'edit-package': async (data, pid, id) => {await store.editPackage(pid, id, data);},
     drawing: async (data, pid) => {await store.addDrawing(pid, data);},
     'site-log': async (data, pid) => {await store.addLog(pid, data);},
     'rfi-response': async (data, pid, id) => {await store.respondRfi(pid, id, data.response);},

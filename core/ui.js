@@ -35,7 +35,7 @@
   const formPermission = {
     'add-project': 'project', 'edit-project': 'project', landowner: 'project', jv: 'project', permit: 'permit', 'permit-decision': 'decide',
     building: 'units', allocate: 'units', pricing: 'units', customer: 'sales', booking: 'sales', receipt: 'receipts', agreement: 'sales',
-    'cancel-sale': 'decide', package: 'site', drawing: 'site', 'site-log': 'site', 'rfi-response': 'decide', change: 'site',
+    'cancel-sale': 'decide', package: 'site', 'edit-package': 'site', drawing: 'site', 'site-log': 'site', 'rfi-response': 'decide', change: 'site',
     'material-request': 'procurement', 'purchase-order': 'procurement', cost: 'costs', punch: 'site', occupancy: 'decide',
     'handover-unit': 'decide', association: 'decide', option: 'settings',
     'new-user': 'accounts', 'edit-user': 'accounts', password: 'accounts', assign: 'assign'
@@ -283,12 +283,14 @@
     });
   }
 
-  function milestoneTable(project) {
-    return table(['Milestone', 'Schedule', 'Completed', 'Progress', 'Status'], project.packages.map(item => [
+  // milestoneTable(): progress per milestone, with an Edit link on each row when editable.
+  function milestoneTable(project, editable = false) {
+    return table(['Milestone', 'Schedule', 'Completed', 'Progress', 'Status', ...(editable ? [''] : [])], project.packages.map(item => [
       escape(item.name), `${day(item.start)}<small>to ${day(item.end)}</small>`,
       `${C.round(project.logs.filter(log => log.packageId === item.id).reduce((value, log) => value + log.quantity, 0))} / ${item.quantity} ${escape(item.unit)}`,
       `${Math.round(store.packageProgress(project, item))}%<progress max="100" value="${Math.round(store.packageProgress(project, item))}" aria-label="${escape(item.name)} progress"></progress>`,
-      badge(milestoneState(project, item))
+      badge(milestoneState(project, item)),
+      ...(editable ? [link('Edit', projectUrl(project.id, 'construction', {milestone: item.id}))] : [])
     ]), 'No construction milestones planned yet.');
   }
 

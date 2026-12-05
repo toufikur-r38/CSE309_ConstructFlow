@@ -64,6 +64,10 @@ admin.setPricing(pid, {ratePerSft: 10000, parkingPrice: 500000, utilityCharge: 2
 const structure = admin.addPackage(pid, {name: 'Structure', quantity: 4, unit: 'slabs', start: day(-150), end: day(-20)}).id;
 const finishing = admin.addPackage(pid, {name: 'Finishing', quantity: 100, unit: '%', start: day(-20), end: day(300)}).id;
 assert.throws(() => admin.addPackage(pid, {name: 'Too late', quantity: 1, unit: 'lot', start: day(0), end: day(900)}), /within the project dates/);
+const draft = {name: 'Finishing works', quantity: 100, unit: '%', start: day(-20), end: day(300)};
+admin.editPackage(pid, finishing, draft);
+assert.equal(current(pid).packages.find(item => item.id === finishing).name, 'Finishing works');
+assert.throws(() => admin.editPackage(pid, finishing, {...draft, end: day(900)}), /within the project dates/);
 
 // Sales open after every permit is approved; landowner flats cannot be sold.
 const buyer = admin.addCustomer({name: 'Rahim Uddin', phone: '01811000000', nid: '1987000000', address: 'Dhaka'});
@@ -115,7 +119,12 @@ assert.equal(dueNow.status, 'Overdue');
 assert.equal(dueNow.daysLate, 45);
 assert.equal(admin.statement(monthlySale.id).overdue, admin.statement(monthlySale.id).rows.reduce((total, row) => total + row.amount, 0), 'Every unpaid monthly installment is overdue.');
 assert.throws(() => admin.advance(pid), /milestones complete/);
-admin.addLog(pid, {packageId: finishing, quantity: 100, date: day(-5), notes: 'Finishing complete'});
+admin.addLog(pid, {packageId: finishing, quantity: 40, date: day(-5), notes: 'Finishing started'});
+assert.throws(() => admin.editPackage(pid, finishing, {...draft, quantity: 30}), /cannot be below the 40/);
+admin.addLog(pid, {packageId: finishing, quantity: 60, date: day(-5), notes: 'Finishing complete'});
+assert.throws(() => admin.editPackage(pid, finishing, {...draft, quantity: 200}), /completed milestone cannot change/);
+admin.editPackage(pid, finishing, {...draft, name: 'Final finishing'});
+assert.ok(admin.snapshot().sales.some(sale => sale.plan.some(part => part.label === 'On completion: Final finishing')), 'a rename updates installment labels');
 const steel = admin.requestMaterials(pid, {packageId: structure, item: 'Rod 500W', quantity: 2, unit: 'ton'});
 const order = admin.createOrder(pid, {requestId: steel.id, supplier: 'Steel House', rate: 95000, expected: day(-50)});
 assert.throws(() => admin.advance(pid), /purchase orders closed/);

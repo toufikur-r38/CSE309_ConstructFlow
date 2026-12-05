@@ -359,6 +359,14 @@
       if (!allowed.includes(project.status)) throw new Error(`This action is not available at the ${project.status} stage.`);
     }
 
+    // milestoneDetails(): the checked fields of a new or edited milestone.
+    function milestoneDetails(project, input) {
+      const start = date(input.start, 'Milestone start');
+      const end = date(input.end, 'Milestone completion');
+      if (start < project.start || end > project.end || end < start) throw new Error('Milestone dates must be within the project dates.');
+      return {name: text(input.name, 'Milestone name'), quantity: number(input.quantity, 'Planned quantity', 0.01), unit: text(input.unit, 'Unit'), start, end};
+    }
+
     function saleOf(next, project, saleId) {
       const sale = find(next.sales, saleId, 'Sale');
       if (sale.projectId !== project.id) throw new Error('Sale not found.');
@@ -595,14 +603,28 @@
         }, 'receipts');
       },
 
+      // addPackage(): plans a new construction milestone inside the project dates.
       addPackage(projectId, input) {
         return write('Milestone planned', projectId, input.name, (next, project) => {
           stage(project, SITE_STAGES);
-          const start = date(input.start, 'Milestone start');
-          const end = date(input.end, 'Milestone completion');
-          if (start < project.start || end > project.end || end < start) throw new Error('Milestone dates must be within the project dates.');
-          const item = {id: id('package'), name: text(input.name, 'Milestone name'), quantity: number(input.quantity, 'Planned quantity', 0.01), unit: text(input.unit, 'Unit'), start, end};
+          const item = {id: id('package'), ...milestoneDetails(project, input)};
           project.packages.push(item);
+          return item;
+        }, 'site');
+      },
+
+      // editPackage(): corrects a milestone without contradicting its site logs or payment due dates.
+      editPackage(projectId, packageId, input) {
+        return write('Milestone updated', projectId, input.name, (next, project) => {
+          stage(project, SITE_STAGES);
+          const item = find(project.packages, packageId, 'Milestone');
+          const details = milestoneDetails(project, input);
+          if (packageProgress(project, item) >= 100 && details.quantity !== item.quantity) throw new Error('The planned quantity of a completed milestone cannot change, because payment due dates depend on it.');
+          const done = round(packageDone(project, item));
+          if (details.quantity < done) throw new Error(`The planned quantity cannot be below the ${done} already recorded in site logs.`);
+          Object.assign(item, details);
+          // Installment labels carry the milestone name, so a rename updates them too.
+          next.sales.flatMap(sale => sale.plan).filter(part => part.milestoneId === item.id).forEach(part => {part.label = 'On completion: ' + item.name;});
           return item;
         }, 'site');
       },

@@ -45,6 +45,7 @@
 
     // Construction
     addPackage:        {method: 'POST', path: P + '/milestones', args: ['projectId', 'body'], need: 'site'},
+    editPackage:       {method: 'PUT',  path: P + '/milestones/:packageId', args: ['projectId', 'packageId', 'body'], need: 'site'},
     addDrawing:        {method: 'POST', path: P + '/drawings', args: ['projectId', 'body'], need: 'site'},
     approveDrawing:    {method: 'POST', path: P + '/drawings/:drawingId/approve', args: ['projectId', 'drawingId'], need: 'decide'},
     addLog:            {method: 'POST', path: P + '/logs', args: ['projectId', 'body'], need: 'site'},
