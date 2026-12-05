@@ -52,6 +52,10 @@ Express (server/)
 
 **One shared route table, `core/routes.js`.** It has about 40 lines, one per store method, for example `bookUnit: ['POST', '/api/projects/:projectId/sales', ['projectId', 'body']]`. The server uses it to register routes. The client uses it to build the request for the same method name. You can read the whole API in one file.
 
+**Construction tracking.** `POST /api/projects/:projectId/milestones/:packageId/delete` requires `site` permission and an Approval or Construction project. Deletion removes the milestone's drawings and is refused if any update, material request or sale installment references the milestone. Site updates are cumulative whole percents from 0 to 100 and must be dated on or after the previous update. Only the Managing Director can lower a completed milestone below 100%. Linked installments fall due 15 days after the milestone begins its current uninterrupted run at 100%.
+
+Migration `003_progress.sql` adds nullable milestone weights and site update percents, backfills existing milestone weights to 1 and converts quantity logs to cumulative percentages. The app retains the legacy quantity columns and stored drawing, labour and weather data. The Construction screen uses date, percent, work done and blocker fields for new updates.
+
 **Reading.** `GET /api/records` returns the records object the pages already render, filtered on the server per user:
 - **MD:** everything.
 - **PM, Sales, Accounts, Viewer:** only assigned projects, and only those projects' sales, receipts, expenses and activity. Customers follow the customer rule.
