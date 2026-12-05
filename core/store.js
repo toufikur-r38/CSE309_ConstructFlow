@@ -679,6 +679,7 @@
           const item = find(project.packages, input.packageId, 'Milestone');
           const progress = whole(text(input.progress, 'Percent complete'), 'Percent complete', 0, 100);
           const logDate = date(input.date, 'Log date');
+          if (logDate > dhakaDay()) throw new Error('An update cannot be dated in the future.');
           const latest = packageLogs(project, item).at(-1);
           if (latest && logDate < latest.date) throw new Error('An update cannot be dated before the previous update.');
           if (latest?.progress === 100 && progress < 100 && !permissions.decide.includes(role)) throw new Error('Only the Managing Director can reopen a completed milestone.');

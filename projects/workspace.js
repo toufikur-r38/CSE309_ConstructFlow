@@ -151,7 +151,7 @@
       `<div class="form-row">${input('start', 'Start', item?.start || project.start, 'date', `required min="${project.start}" max="${project.end}"`)}${input('end', 'Completion', item?.end || project.end, 'date', `required min="${project.start}" max="${project.end}"`)}</div>`;
     const first = editing || project.packages.find(item => store.packageProgress(project, item) < 100) || project.packages[0];
     const logFields = (editing ? `<input type="hidden" name="packageId" value="${escape(editing.id)}">` : select('packageId', 'Milestone', project.packages.map(item => [item.id, item.name]), first?.id)) +
-      `<div class="form-row">${input('date', 'Date', today(), 'date', 'required')}${input('progress', 'Percent complete', '', 'number', 'min="0" max="100" step="1" required')}</div>` +
+      `<div class="form-row">${input('date', 'Date', today(), 'date', `required max="${today()}"`)}${input('progress', 'Percent complete', '', 'number', 'min="0" max="100" step="1" required')}</div>` +
       textarea('notes', 'Work done today') + textarea('blocker', 'Blocker / clarification needed (optional)', '', false);
     const logs = project.logs.filter(log => !editing || log.packageId === editing.id).reverse().sort((a, b) => b.date.localeCompare(a.date)).slice(0, editing ? undefined : 12).map(log => {
       const item = project.packages.find(pkg => pkg.id === log.packageId);

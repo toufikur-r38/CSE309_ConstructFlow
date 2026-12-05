@@ -122,6 +122,7 @@ assert.throws(() => admin.addLog(pid, {packageId: structure, progress: 25, date:
 admin.advance(pid);
 assert.equal(current(pid).status, 'Construction');
 assert.throws(() => admin.addLog(pid, {packageId: structure, progress: 101, date: day(-60), notes: 'Too much'}), /Percent complete/);
+assert.throws(() => admin.addLog(pid, {packageId: structure, progress: 100, date: day(1), notes: 'Not yet'}), /in the future/);
 assert.equal(admin.addLog(pid, {packageId: structure, progress: 50, date: day(-65), notes: 'Half complete'}).progress, 50);
 admin.addLog(pid, {packageId: structure, progress: 100, date: day(-60), notes: 'Roof slab cast', labour: 50, weather: 'Sunny'});
 const correction = {packageId: structure, progress: 90, date: day(-60), notes: 'Correction'};
