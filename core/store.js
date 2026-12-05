@@ -667,6 +667,7 @@
           const logDate = date(input.date, 'Log date');
           const latest = packageLogs(project, item).at(-1);
           if (latest && logDate < latest.date) throw new Error('An update cannot be dated before the previous update.');
+          if (latest?.progress === 100 && progress < 100 && !permissions.decide.includes(role)) throw new Error('Only the Managing Director can reopen a completed milestone.');
           const drawing = input.drawingId ? find(project.drawings, input.drawingId, 'Drawing') : null;
           if (drawing && (drawing.packageId !== item.id || !drawing.approved)) throw new Error('Select an approved drawing for this milestone.');
           const log = {
