@@ -150,11 +150,13 @@
     return null;
   }
 
+  // Calculates weighted construction progress and project totals.
   function summary(records, project) {
     const approvedChanges = sum(project.changes.filter(change => change.status === 'Approved'), change => change.amount);
     const budget = round(project.costBudget + approvedChanges);
     const spending = total(records.costs.filter(cost => cost.projectId === project.id && !cost.voidedAt));
-    const progress = project.packages.length ? Math.round(project.packages.reduce((value, item) => value + packageProgress(project, item), 0) / project.packages.length) : 0;
+    const weight = sum(project.packages, item => item.weight || 1);
+    const progress = weight ? Math.round(sum(project.packages, item => packageProgress(project, item) * (item.weight || 1)) / weight) : 0;
     const developerUnits = project.units.filter(unit => unit.owner === 'Developer');
     return {
       approvedChanges, budget, spending, remaining: round(budget - spending), progress,
@@ -364,7 +366,7 @@
       const start = date(input.start, 'Milestone start');
       const end = date(input.end, 'Milestone completion');
       if (start < project.start || end > project.end || end < start) throw new Error('Milestone dates must be within the project dates.');
-      return {name: text(input.name, 'Milestone name'), quantity: number(input.quantity, 'Planned quantity', 0.01), unit: text(input.unit, 'Unit'), start, end};
+      return {name: text(input.name, 'Milestone name'), quantity: number(input.quantity, 'Planned quantity', 0.01), unit: text(input.unit, 'Unit'), weight: number(input.weight ?? 1, 'Weight', 1, 100), start, end};
     }
 
     function saleOf(next, project, saleId) {
@@ -883,6 +885,7 @@
       return sale.id;
     }
 
+    // Builds a sample project with weighted milestones.
     function setup(input, owners, jv, permits, building, landownerFlats, pricing, milestones) {
       const pid = s.addProject(input).id;
       owners.forEach(owner => s.addLandowner(pid, owner));
@@ -897,7 +900,7 @@
       s.defineBuilding(pid, building);
       if (landownerFlats) s.allocateLandowner(pid, landownerFlats.map(label => unitId(pid, label)));
       if (pricing) s.setPricing(pid, pricing);
-      return {pid, milestones: (milestones || []).map(([name, quantity, unit, start, end]) => s.addPackage(pid, {name, quantity, unit, start: day(start), end: day(end)}).id)};
+      return {pid, milestones: (milestones || []).map(([name, quantity, unit, start, end], index) => s.addPackage(pid, {name, quantity, unit, weight: [20, 50, 25, 5][index] ?? 1, start: day(start), end: day(end)}).id)};
     }
 
     const log = (pid, packageId, quantity, offset, notes, labour = 40, weather = 'Sunny', blocker = '') =>

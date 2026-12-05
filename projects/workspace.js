@@ -149,6 +149,7 @@
     // packageFields(): the milestone inputs, empty for a new one or filled in for an edit.
     const packageFields = (item, fixed) => input('name', 'Milestone', item?.name, 'text', 'required placeholder="e.g. 4th–6th floor slabs"') +
       `<div class="form-row">${input('quantity', 'Planned quantity', item?.quantity, 'number', 'min="0.01" step="0.01" required' + (fixed ? ' readonly' : ''))}${input('unit', 'Unit', item?.unit, 'text', 'required placeholder="slabs, piles, %, lot"')}</div>` +
+      input('weight', 'Weight', item?.weight || 1, 'number', 'min="1" max="100" step="0.01" required') +
       `<div class="form-row">${input('start', 'Start', item?.start || project.start, 'date', `required min="${project.start}" max="${project.end}"`)}${input('end', 'Completion', item?.end || project.end, 'date', `required min="${project.start}" max="${project.end}"`)}</div>`;
     const drawingRows = project.drawings.map(drawing => [
       `${escape(drawing.reference)}<small>${escape(drawing.title)}</small>`, escape(drawing.revision), escape(project.packages.find(item => item.id === drawing.packageId)?.name),

@@ -17,6 +17,10 @@ const unit = (id, label) => current(id).units.find(item => item.label === label)
 const samples = admin.snapshot();
 assert.deepEqual(samples.projects.map(project => project.status), ['Construction', 'Handover', 'Closed', 'Approval', 'Land']);
 const lake = current('sample-lakeview');
+const weighted = {...lake, packages: [{id: 'a', quantity: 1, weight: 1}, {id: 'b', quantity: 1, weight: 3}], logs: [{packageId: 'a', quantity: 1}]};
+assert.equal(admin.summary(weighted).progress, 25);
+weighted.logs[0].packageId = 'b';
+assert.equal(admin.summary(weighted).progress, 75);
 assert.equal(lake.units.length, 18);
 assert.equal(lake.units.filter(item => item.owner === 'Landowner').length, 7);
 assert.ok(admin.landShare(lake).withinTolerance);
